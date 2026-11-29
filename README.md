@@ -14,12 +14,10 @@ dotnet tool install --global dotnet-ef --version 10.0.11
 
 ## Local configuration
 
-Generate a JWT signing key for your machine and store it in .NET User Secrets.
+Store the JWT secret key for your machine in .NET User Secrets (any text of at least 32 characters). It is never stored in `appsettings.json` or in the repository.
 
 ```powershell
-@{ 'Jwt:Key' = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) } |
-    ConvertTo-Json -Compress |
-    dotnet user-secrets set --project BarberSoft | Out-Null
+dotnet user-secrets set "Authentication:SecretForKey" "write-here-a-long-secret-of-at-least-32-characters" --project BarberSoft
 ```
 
 Use the same absolute SQLite path for EF Core and the API. Run these commands from the repository root in the same PowerShell session.
@@ -66,4 +64,4 @@ The profile response should contain your email and the `SysAdmin` role.
 ## Known limitations
 
 - **Overlapping appointments under concurrency**: the overlap check and the insert are two separate steps. Two requests for the same barber and time slot sent at the same instant can both pass the check and both be saved. Unlikely for a single barbershop; the fix would be wrapping both steps in a database transaction.
-- **Tokens stay valid until they expire**: the API validates a JWT by its signature and expiration date, without querying the database. If a user is deleted or changes their password, tokens already issued keep working until they expire (`Jwt:ExpirationMinutes`, 60 by default). This is the standard behavior of stateless JWT authentication.
+- **Tokens stay valid until they expire**: the API validates a JWT by its signature and expiration date, without querying the database. If a user is deleted or changes their password, tokens already issued keep working until they expire (1 hour). This is the standard behavior of stateless JWT authentication.

@@ -1,4 +1,4 @@
-﻿using Application.DTOs;
+using Application.DTOs;
 using Application.Interfaces;
 using BarberSoft.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -11,53 +11,38 @@ namespace BarberSoft.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
-        private readonly JwtTokenService _jwtTokenService;
         private readonly IUserService _userService;
 
-        public AuthController(IAuthService authService, JwtTokenService jwtTokenService, IUserService userService)
+        public AuthController(IAuthService authService, IUserService userService)
         {
             _authService = authService;
-            _jwtTokenService = jwtTokenService;
             _userService = userService;
         }
 
+        // POST porque recibe las credenciales por body y acredita un acceso.
         [HttpPost("login")]
         [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            var user = await _authService.ValidateCredentialsAsync(request);
+            var response = await _authService.LoginAsync(request);
 
-            if (user == null)
-                return Unauthorized(new { message = "Invalid credentials." });
-
-            var token = _jwtTokenService.GenerateToken(user);
-
-            return Ok(new
-            {
-                user,
-                token
-            });
+            return Ok(response);
         }
 
         [HttpGet("me")]
         [Authorize]
-        public IActionResult Me()
+        public async Task<IActionResult> Me()
         {
-            return Ok(new
-            {
-                id = User.FindFirst(TokenClaims.UserId)?.Value,
-                email = User.FindFirst(TokenClaims.Email)?.Value,
-                role = User.FindFirst(TokenClaims.Role)?.Value
-            });
+            var user = await _userService.GetUserByIdAsync(User.GetUserId());
+
+            return Ok(user);
         }
 
         [HttpPut("me")]
         [Authorize]
         public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateMyProfileRequest request)
         {
-            var userId = User.GetUserId();
-
-            var updatedUser = await _userService.UpdateMyProfileAsync(userId, request);
+            var updatedUser = await _userService.UpdateMyProfileAsync(User.GetUserId(), request);
 
             return Ok(updatedUser);
         }
@@ -66,9 +51,7 @@ namespace BarberSoft.Controllers
         [Authorize]
         public async Task<IActionResult> ChangeMyPassword([FromBody] ChangeMyPasswordRequest request)
         {
-            var userId = User.GetUserId();
-
-            await _userService.ChangeMyPasswordAsync(userId, request);
+            await _userService.ChangeMyPasswordAsync(User.GetUserId(), request);
 
             return Ok(new
             {

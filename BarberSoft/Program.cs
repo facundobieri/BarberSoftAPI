@@ -5,12 +5,11 @@ using Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Domain.Entities;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.Extensions.Options;
 using BarberSoft.Middleware;
 using BarberSoft.Security;
 using Microsoft.AspNetCore.Mvc;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -80,57 +79,31 @@ builder.Services.AddScoped<IClientService, ClientService>();
 builder.Services.AddScoped<IServiceService, ServiceService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<JwtTokenService>();
+builder.Services.AddScoped<ITokenService, JwtTokenService>();
 
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 #endregion
 
 #region JWT Configuration
 
-builder.Services.AddOptions<JwtSettings>()
-    .BindConfiguration("Jwt")
-    .Validate(settings => !string.IsNullOrWhiteSpace(settings.Issuer), "Jwt:Issuer is required.")
-    .Validate(settings => !string.IsNullOrWhiteSpace(settings.Audience), "Jwt:Audience is required.")
-    .Validate(settings => !string.IsNullOrWhiteSpace(settings.Key), "Jwt:Key is required.")
-    .Validate(settings =>
+// La clave secreta va en User Secrets (nunca en appsettings.json ni en el repo).
+var secretForKey = builder.Configuration["Authentication:SecretForKey"];
+if (string.IsNullOrWhiteSpace(secretForKey) || secretForKey.Length < 32)
+    throw new InvalidOperationException(
+        "Missing 'Authentication:SecretForKey' in User Secrets (at least 32 characters). See README.");
+
+// Qué tiene que verificar .NET en el JWT de cada request y contra qué valores.
+builder.Services.AddAuthentication("Bearer")
+    .AddJwtBearer(options =>
     {
-        if (string.IsNullOrWhiteSpace(settings.Key))
-            return true;
-
-        var keyBytes = new byte[settings.Key.Length];
-        return Convert.TryFromBase64String(settings.Key, keyBytes, out var bytesWritten) && bytesWritten >= 32;
-    }, "Jwt:Key must be valid Base64 and decode to at least 32 bytes.")
-    .Validate(settings => settings.ExpirationMinutes > 0, "Jwt:ExpirationMinutes must be greater than zero.")
-    .ValidateOnStart();
-
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer();
-
-builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<IOptions<JwtSettings>>((options, jwtOptions) =>
-    {
-        var settings = jwtOptions.Value;
-
-        var keyBytes = Convert.FromBase64String(settings.Key);
-
-        options.MapInboundClaims = false;
-
-        options.TokenValidationParameters = new TokenValidationParameters
+        options.TokenValidationParameters = new()
         {
             ValidateIssuer = true,
-            ValidIssuer = settings.Issuer,
-
             ValidateAudience = true,
-            ValidAudience = settings.Audience,
-
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(keyBytes),
-
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.Zero,
-
-            RoleClaimType = TokenClaims.Role
+            ValidIssuer = builder.Configuration["Authentication:Issuer"],
+            ValidAudience = builder.Configuration["Authentication:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(secretForKey))
         };
     });
 

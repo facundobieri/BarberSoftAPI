@@ -6,10 +6,10 @@ namespace BarberSoft.Security
     // Extension methods sobre el usuario del token (User en los controllers).
     public static class ClaimsPrincipalExtensions
     {
-        // Id del usuario logueado, leído del claim "sub" del token.
+        // Id del usuario logueado. Viene en el claim "sub" del token, que .NET expone como NameIdentifier.
         public static int GetUserId(this ClaimsPrincipal user)
         {
-            var value = user.FindFirst(TokenClaims.UserId)?.Value;
+            var value = user.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
 
             if (!int.TryParse(value, out var userId))
                 throw new UnauthorizedException("The token does not contain a valid user id.");

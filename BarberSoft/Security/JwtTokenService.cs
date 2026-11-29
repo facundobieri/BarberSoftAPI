@@ -1,54 +1,46 @@
-﻿using Application.DTOs;
-using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.JsonWebTokens;
+using Application.DTOs;
+using Application.Interfaces;
 using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Text;
 
 namespace BarberSoft.Security
 {
-    public class JwtTokenService
+    public class JwtTokenService : ITokenService
     {
-        private readonly JwtSettings _settings;
+        private readonly IConfiguration _config;
 
-        public JwtTokenService(IOptions<JwtSettings> options)
+        public JwtTokenService(IConfiguration config)
         {
-            _settings = options.Value;
+            _config = config;
         }
 
         public string GenerateToken(UserDto user)
         {
-            var keyBytes = Convert.FromBase64String(_settings.Key);
+            // Clave secreta (User Secrets) y algoritmo con el que se firma el token.
+            var securityPassword = new SymmetricSecurityKey(
+                Encoding.ASCII.GetBytes(_config["Authentication:SecretForKey"]!));
 
-            var securityKey = new SymmetricSecurityKey(keyBytes);
+            var signature = new SigningCredentials(securityPassword, SecurityAlgorithms.HmacSha256);
 
-            var credentials = new SigningCredentials(
-                securityKey,
-                SecurityAlgorithms.HmacSha256
-            );
-
-            var claims = new[]
+            // Datos que viajan en el payload. Al validar el token, .NET convierte
+            // "sub" en ClaimTypes.NameIdentifier y "role" en ClaimTypes.Role.
+            var claimsForToken = new List<Claim>
             {
-                new Claim(TokenClaims.UserId, user.Id.ToString()),
-                new Claim(TokenClaims.Email, user.Email),
-                new Claim(TokenClaims.Role, user.Role)
+                new Claim("sub", user.Id.ToString()),
+                new Claim("role", user.Role)
             };
 
-            var now = DateTime.UtcNow;
+            var jwtSecurityToken = new JwtSecurityToken(
+                _config["Authentication:Issuer"],
+                _config["Authentication:Audience"],
+                claimsForToken,
+                DateTime.UtcNow,
+                DateTime.UtcNow.AddHours(1),
+                signature);
 
-            var tokenDescriptor = new SecurityTokenDescriptor
-            {
-                Subject = new ClaimsIdentity(claims),
-                Issuer = _settings.Issuer,
-                Audience = _settings.Audience,
-                IssuedAt = now,
-                NotBefore = now,
-                Expires = now.AddMinutes(_settings.ExpirationMinutes),
-                SigningCredentials = credentials
-            };
-
-            var handler = new JsonWebTokenHandler();
-
-            return handler.CreateToken(tokenDescriptor);
+            return new JwtSecurityTokenHandler().WriteToken(jwtSecurityToken);
         }
     }
 }
