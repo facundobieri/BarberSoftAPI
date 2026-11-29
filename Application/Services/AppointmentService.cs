@@ -26,16 +26,21 @@ namespace Application.Services
             _userRepository = userRepository;
         }
 
-        public async Task<IEnumerable<AppointmentDto>> GetAllAsync()
+        // Un barbero solo ve sus turnos; Admin y SysAdmin ven todos.
+        public async Task<IEnumerable<AppointmentDto>> GetAllAsync(int userId, bool isBarber)
         {
-            var appointments = await _appointmentRepository.GetAllAsync();
+            var appointments = isBarber
+                ? await _appointmentRepository.GetByBarberAsync(userId)
+                : await _appointmentRepository.GetAllAsync();
 
             return appointments.Select(a => a.MapToDto()).ToList();
         }
 
-        public async Task<AppointmentDto> GetByIdAsync(int id)
+        public async Task<AppointmentDto> GetByIdAsync(int id, int userId, bool isBarber)
         {
             var appointment = await GetAppointmentOrThrowAsync(id);
+
+            EnsureBarberOwnsAppointment(appointment, userId, isBarber);
 
             return appointment.MapToDto();
         }
@@ -156,9 +161,11 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
-        public async Task<AppointmentDto> ChangeStatusAsync(int id, ChangeAppointmentStatusRequest request)
+        public async Task<AppointmentDto> ChangeStatusAsync(int id, ChangeAppointmentStatusRequest request, int userId, bool isBarber)
         {
             var appointment = await GetAppointmentOrThrowAsync(id);
+
+            EnsureBarberOwnsAppointment(appointment, userId, isBarber);
 
             if (request.Status == null)
                 throw new BusinessRuleException("The appointment status is required.");
@@ -237,6 +244,13 @@ namespace Application.Services
                 throw new NotFoundException("Appointment not found.");
 
             return appointment;
+        }
+
+        // A un barbero, un turno ajeno se le responde como inexistente (404) para no revelar que existe.
+        private static void EnsureBarberOwnsAppointment(Appointment appointment, int userId, bool isBarber)
+        {
+            if (isBarber && appointment.UserId != userId)
+                throw new NotFoundException("Appointment not found.");
         }
 
         private async Task<Service> ValidateReferencesAsync(int clientId, int serviceId, int userId)

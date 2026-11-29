@@ -8,8 +8,8 @@ namespace Application.Interfaces
 {
     public interface IUserService
     {
-        Task<UserDto> GetUserByIdAsync(int id);
-        Task<IEnumerable<UserDto>> GetAllUsersAsync();
+        Task<UserDto> GetUserByIdAsync(int id, bool isSysAdmin);
+        Task<IEnumerable<UserDto>> GetAllUsersAsync(bool isSysAdmin);
         Task<UserDto> CreateUserAsync(CreateUserRequest request);
         Task<UserDto> CreatePrivilegedUserAsync(CreatePrivilegedUserRequest request);
         Task<UserDto> UpdateUserAsync(int id, UpdateUserRequest request, bool isSysAdmin);

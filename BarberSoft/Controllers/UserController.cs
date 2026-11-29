@@ -17,39 +17,17 @@ namespace BarberSoft.Controllers
         [HttpGet]
         public async Task<IActionResult> GetUsersAsync()
         {
-            var users = await _userService.GetAllUsersAsync();
+            var users = await _userService.GetAllUsersAsync(User.IsSysAdmin());
 
-            if (User.IsSysAdmin())
-            {
-                return Ok(users);
-            }
-
-            if (User.IsBarber() || User.IsInRole(Roles.Admin))
-            {
-                var visibleUsers = users.Where(u =>
-                    u.Role == Roles.Barber || u.Role == Roles.Admin
-                );
-
-                return Ok(visibleUsers);
-            }
-
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You are not allowed to view users." });
+            return Ok(users);
         }
 
         [HttpGet("{id}")]
         public async Task<IActionResult> GetUserById(int id)
         {
-            var userDto = await _userService.GetUserByIdAsync(id);
-            if (User.IsSysAdmin())
-                return Ok(userDto);
+            var userDto = await _userService.GetUserByIdAsync(id, User.IsSysAdmin());
 
-            if ((User.IsBarber() || User.IsInRole(Roles.Admin)) &&
-                (userDto.Role == Roles.Barber || userDto.Role == Roles.Admin))
-            {
-                return Ok(userDto);
-            }
-
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "You are not allowed to view this user." });
+            return Ok(userDto);
         }
 
         [HttpPost]

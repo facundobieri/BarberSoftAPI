@@ -21,13 +21,7 @@ namespace BarberSoft.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
-            var appointments = await _appointmentService.GetAllAsync();
-
-            if (User.IsBarber())
-            {
-                var userId = User.GetUserId();
-                appointments = appointments.Where(a => a.UserId == userId);
-            }
+            var appointments = await _appointmentService.GetAllAsync(User.GetUserId(), User.IsBarber());
 
             return Ok(appointments);
         }
@@ -35,13 +29,7 @@ namespace BarberSoft.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
-            var appointment = await _appointmentService.GetByIdAsync(id);
-
-            if (User.IsBarber())
-            {
-                if (appointment.UserId != User.GetUserId())
-                    return NotFound(new { message = "Appointment not found." });
-            }
+            var appointment = await _appointmentService.GetByIdAsync(id, User.GetUserId(), User.IsBarber());
 
             return Ok(appointment);
         }
@@ -68,15 +56,7 @@ namespace BarberSoft.Controllers
         [Authorize(Roles = Roles.All)]
         public async Task<IActionResult> ChangeStatus(int id, [FromBody] ChangeAppointmentStatusRequest request)
         {
-            if (User.IsBarber())
-            {
-                var existingAppointment = await _appointmentService.GetByIdAsync(id);
-
-                if (existingAppointment.UserId != User.GetUserId())
-                    return NotFound(new { message = "Appointment not found." });
-            }
-
-            var appointment = await _appointmentService.ChangeStatusAsync(id, request);
+            var appointment = await _appointmentService.ChangeStatusAsync(id, request, User.GetUserId(), User.IsBarber());
 
             return Ok(appointment);
         }

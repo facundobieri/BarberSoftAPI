@@ -9,6 +9,11 @@ namespace Infrastructure.Persistence.Repositories
     {
         public AppointmentRepository(BarberSoftDbContext context) : base(context) { }
 
+        public async Task<IEnumerable<Appointment>> GetByBarberAsync(int userId) =>
+            await _dbSet
+                .Where(a => a.UserId == userId)
+                .ToListAsync();
+
         public async Task<bool> HasOverlappingAppointmentAsync(
             int userId,
             DateTime start,

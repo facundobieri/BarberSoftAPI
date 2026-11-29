@@ -33,7 +33,7 @@ namespace BarberSoft.Controllers
         [Authorize]
         public async Task<IActionResult> Me()
         {
-            var user = await _userService.GetUserByIdAsync(User.GetUserId());
+            var user = await _userService.GetUserByIdAsync(User.GetUserId(), User.IsSysAdmin());
 
             return Ok(user);
         }

@@ -22,15 +22,24 @@ namespace Application.Services
             _passwordHasher = passwordHasher;
         }
 
-        public async Task<UserDto> GetUserByIdAsync(int id)
+        // Solo un SysAdmin puede ver cuentas SysAdmin.
+        public async Task<UserDto> GetUserByIdAsync(int id, bool isSysAdmin)
         {
             var user = await GetUserOrThrowAsync(id);
+
+            if (!isSysAdmin && user.Role == UserRole.SysAdmin)
+                throw new ForbiddenException("You are not allowed to view this user.");
+
             return user.MapToDto();
         }
 
-        public async Task<IEnumerable<UserDto>> GetAllUsersAsync()
+        // SysAdmin ve todos los usuarios; Admin y Barber ven solo Admins y Barbers.
+        public async Task<IEnumerable<UserDto>> GetAllUsersAsync(bool isSysAdmin)
         {
-            var users = await _repository.GetAllAsync();
+            var users = isSysAdmin
+                ? await _repository.GetAllAsync()
+                : await _repository.GetByRolesAsync(UserRole.Barber, UserRole.Admin);
+
             return users.Select(u => u.MapToDto());
         }
 
@@ -161,19 +170,10 @@ namespace Application.Services
             {
                 throw new ForbiddenException("An Admin can only delete Barber accounts.");
             }
-            if (user.Role == UserRole.SysAdmin)
+            if (user.Role == UserRole.SysAdmin &&
+                await _repository.CountByRoleAsync(UserRole.SysAdmin) <= 1)
             {
-                var users = await _repository.GetAllAsync();
-
-                var anotherSysAdminExists = users.Any(u =>
-                    u.Role == UserRole.SysAdmin &&
-                    u.Id != id
-                );
-
-                if (!anotherSysAdminExists)
-                {
-                    throw new ConflictException("The last SysAdmin account cannot be deleted.");
-                }
+                throw new ConflictException("The last SysAdmin account cannot be deleted.");
             }
 
             _repository.Delete(user);
