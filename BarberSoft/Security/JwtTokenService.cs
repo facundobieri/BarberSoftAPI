@@ -28,9 +28,9 @@ namespace BarberSoft.Security
 
             var claims = new[]
             {
-                new Claim("sub", user.Id.ToString()),
-                new Claim("email", user.Email),
-                new Claim("role", user.Role)
+                new Claim(TokenClaims.UserId, user.Id.ToString()),
+                new Claim(TokenClaims.Email, user.Email),
+                new Claim(TokenClaims.Role, user.Role)
             };
 
             var now = DateTime.UtcNow;

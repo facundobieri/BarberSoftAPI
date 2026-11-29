@@ -130,7 +130,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero,
 
-            RoleClaimType = "role"
+            RoleClaimType = TokenClaims.Role
         };
     });
 

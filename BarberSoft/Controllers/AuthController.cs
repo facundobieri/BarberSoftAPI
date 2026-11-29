@@ -45,9 +45,9 @@ namespace BarberSoft.Controllers
         {
             return Ok(new
             {
-                id = User.FindFirst("sub")?.Value,
-                email = User.FindFirst("email")?.Value,
-                role = User.FindFirst("role")?.Value
+                id = User.FindFirst(TokenClaims.UserId)?.Value,
+                email = User.FindFirst(TokenClaims.Email)?.Value,
+                role = User.FindFirst(TokenClaims.Role)?.Value
             });
         }
 
@@ -55,10 +55,7 @@ namespace BarberSoft.Controllers
         [Authorize]
         public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateMyProfileRequest request)
         {
-            var userIdClaim = User.FindFirst("sub")?.Value;
-
-            if (!int.TryParse(userIdClaim, out int userId))
-                return Unauthorized();
+            var userId = User.GetUserId();
 
             var updatedUser = await _userService.UpdateMyProfileAsync(userId, request);
 
@@ -69,10 +66,7 @@ namespace BarberSoft.Controllers
         [Authorize]
         public async Task<IActionResult> ChangeMyPassword([FromBody] ChangeMyPasswordRequest request)
         {
-            var userIdClaim = User.FindFirst("sub")?.Value;
-
-            if (!int.TryParse(userIdClaim, out int userId))
-                return Unauthorized();
+            var userId = User.GetUserId();
 
             await _userService.ChangeMyPasswordAsync(userId, request);
 

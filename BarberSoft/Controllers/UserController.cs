@@ -1,5 +1,6 @@
 ﻿using Application.DTOs;
 using Application.Interfaces;
+using BarberSoft.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,15 +19,15 @@ namespace BarberSoft.Controllers
         {
             var users = await _userService.GetAllUsersAsync();
 
-            if (User.IsInRole("SysAdmin"))
+            if (User.IsSysAdmin())
             {
                 return Ok(users);
             }
 
-            if (User.IsInRole("Barber") || User.IsInRole("Admin"))
+            if (User.IsBarber() || User.IsInRole(Roles.Admin))
             {
                 var visibleUsers = users.Where(u =>
-                    u.Role == "Barber" || u.Role == "Admin"
+                    u.Role == Roles.Barber || u.Role == Roles.Admin
                 );
 
                 return Ok(visibleUsers);
@@ -39,11 +40,11 @@ namespace BarberSoft.Controllers
         public async Task<IActionResult> GetUserById(int id)
         {
             var userDto = await _userService.GetUserByIdAsync(id);
-            if (User.IsInRole("SysAdmin"))
+            if (User.IsSysAdmin())
                 return Ok(userDto);
 
-            if ((User.IsInRole("Barber") || User.IsInRole("Admin")) &&
-                (userDto.Role == "Barber" || userDto.Role == "Admin"))
+            if ((User.IsBarber() || User.IsInRole(Roles.Admin)) &&
+                (userDto.Role == Roles.Barber || userDto.Role == Roles.Admin))
             {
                 return Ok(userDto);
             }
@@ -52,7 +53,7 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "Admin, SysAdmin")]
+        [Authorize(Roles = Roles.AdminOrSysAdmin)]
         public async Task<IActionResult> CreateUserAsync([FromBody] CreateUserRequest request)
         {
             var userDto = await _userService.CreateUserAsync(request);
@@ -60,7 +61,7 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPost("privileged")]
-        [Authorize(Roles = "SysAdmin")]
+        [Authorize(Roles = Roles.SysAdmin)]
         public async Task<IActionResult> CreatePrivilegedUserAsync([FromBody] CreatePrivilegedUserRequest request)
         {
             var userDto = await _userService.CreatePrivilegedUserAsync(request);
@@ -68,19 +69,19 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPut("{id}")]
-        [Authorize(Roles = "Admin, SysAdmin")]
+        [Authorize(Roles = Roles.AdminOrSysAdmin)]
         public async Task<IActionResult> UpdateUserAsync(int id, [FromBody] UpdateUserRequest request)
         {
-            var isSysAdmin = User.IsInRole("SysAdmin");
+            var isSysAdmin = User.IsSysAdmin();
             var userDto = await _userService.UpdateUserAsync(id, request, isSysAdmin);
             return Ok(userDto);
         }
 
         [HttpDelete("{id}")]
-        [Authorize(Roles = "Admin, SysAdmin")]
+        [Authorize(Roles = Roles.AdminOrSysAdmin)]
         public async Task<IActionResult> DeleteUserAsync(int id)
         {
-            var isSysAdmin = User.IsInRole("SysAdmin");
+            var isSysAdmin = User.IsSysAdmin();
             await _userService.DeleteUserAsync(id, isSysAdmin);
             return NoContent();
         }
