@@ -1,4 +1,5 @@
 ﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
 using Domain.Entities;
@@ -21,11 +22,10 @@ namespace Application.Services
             _passwordHasher = passwordHasher;
         }
 
-        public async Task<UserDto?> GetUserByIdAsync(int id)
+        public async Task<UserDto> GetUserByIdAsync(int id)
         {
-            var user = await _repository.GetByIdAsync(id);
-            if (user == null) return null;
-            return user?.MapToDto();
+            var user = await GetUserOrThrowAsync(id);
+            return user.MapToDto();
         }
 
         public async Task<IEnumerable<UserDto>> GetAllUsersAsync()
@@ -38,11 +38,11 @@ namespace Application.Services
         {
             var existingUsername = await _repository.GetByUsernameAsync(request.Name);
             if (existingUsername != null)
-                throw new InvalidOperationException("Username already exists.");
+                throw new BusinessRuleException("Username already exists.");
 
             var existingEmail = await _repository.GetByEmailAsync(request.Email);
             if (existingEmail != null)
-                throw new InvalidOperationException("Email already exists.");
+                throw new BusinessRuleException("Email already exists.");
             var user = request.MapToEntity();
             user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
             await _repository.AddAsync(user);
@@ -55,14 +55,14 @@ namespace Application.Services
             if (!Enum.TryParse<UserRole>(request.Role, true, out var role)
                 || (role != UserRole.Admin && role != UserRole.SysAdmin))
             {
-                throw new InvalidOperationException("The role must be Admin or SysAdmin.");
+                throw new BusinessRuleException("The role must be Admin or SysAdmin.");
             }
 
             var existingUser = await _repository.GetByEmailAsync(request.Email);
 
             if (existingUser != null)
             {
-                throw new InvalidOperationException("Email already exists.");
+                throw new BusinessRuleException("Email already exists.");
             }
 
             var user = request.MapToEntity();
@@ -78,21 +78,20 @@ namespace Application.Services
             return user.MapToDto();
         }
 
-        public async Task<UserDto?> UpdateUserAsync(int id, UpdateUserRequest request, bool isSysAdmin)
+        public async Task<UserDto> UpdateUserAsync(int id, UpdateUserRequest request, bool isSysAdmin)
         {
-            var user = await _repository.GetByIdAsync(id);
-            if (user == null) return null;
+            var user = await GetUserOrThrowAsync(id);
 
             if (!isSysAdmin && user.Role != UserRole.Barber)
             {
-                throw new UnauthorizedAccessException("An Admin can only update Barber accounts.");
+                throw new ForbiddenException("An Admin can only update Barber accounts.");
             }
 
             if (!string.IsNullOrWhiteSpace(request.Email) && request.Email != user.Email)
             {
                 var existingEmail = await _repository.GetByEmailAsync(request.Email);
                 if (existingEmail != null)
-                    throw new InvalidOperationException("Email already exists.");
+                    throw new BusinessRuleException("Email already exists.");
             }
 
             request.UpdateFromRequest(user);
@@ -105,17 +104,14 @@ namespace Application.Services
             return user.MapToDto();
         }
 
-        public async Task<UserDto?> UpdateMyProfileAsync(int userId, UpdateMyProfileRequest request)
+        public async Task<UserDto> UpdateMyProfileAsync(int userId, UpdateMyProfileRequest request)
         {
-            var user = await _repository.GetByIdAsync(userId);
-
-            if (user == null)
-                return null;
+            var user = await GetUserOrThrowAsync(userId);
 
             if (request.Name != null)
             {
                 if (string.IsNullOrWhiteSpace(request.Name))
-                    throw new InvalidOperationException("Name cannot be blank.");
+                    throw new BusinessRuleException("Name cannot be blank.");
 
                 user.Name = request.Name.Trim();
             }
@@ -123,14 +119,14 @@ namespace Application.Services
             if (request.Email != null)
             {
                 if (string.IsNullOrWhiteSpace(request.Email))
-                    throw new InvalidOperationException("Email cannot be blank.");
+                    throw new BusinessRuleException("Email cannot be blank.");
 
                 var email = request.Email.Trim();
 
                 var existingUser = await _repository.GetByEmailAsync(email);
 
                 if (existingUser != null && existingUser.Id != userId)
-                    throw new InvalidOperationException("Email already exists.");
+                    throw new BusinessRuleException("Email already exists.");
 
                 user.Email = email;
             }
@@ -140,12 +136,9 @@ namespace Application.Services
             return user.MapToDto();
         }
 
-        public async Task<bool> ChangeMyPasswordAsync(int userId, ChangeMyPasswordRequest request)
+        public async Task ChangeMyPasswordAsync(int userId, ChangeMyPasswordRequest request)
         {
-            var user = await _repository.GetByIdAsync(userId);
-
-            if (user == null)
-                return false;
+            var user = await GetUserOrThrowAsync(userId);
 
             var result = _passwordHasher.VerifyHashedPassword(
                 user,
@@ -154,22 +147,19 @@ namespace Application.Services
             );
 
             if (result == PasswordVerificationResult.Failed)
-                return false;
+                throw new BusinessRuleException("Could not change the password. Check your current password.");
 
             user.PasswordHash = _passwordHasher.HashPassword(user, request.NewPassword);
 
             await _repository.SaveChangesAsync();
-
-            return true;
         }
 
-        public async Task<bool> DeleteUserAsync(int id, bool isSysAdmin)
+        public async Task DeleteUserAsync(int id, bool isSysAdmin)
         {
-            var user = await _repository.GetByIdAsync(id);
-            if (user == null) return false;
+            var user = await GetUserOrThrowAsync(id);
             if (!isSysAdmin && user.Role != UserRole.Barber)
             {
-                throw new UnauthorizedAccessException("An Admin can only delete Barber accounts.");
+                throw new ForbiddenException("An Admin can only delete Barber accounts.");
             }
             if (user.Role == UserRole.SysAdmin)
             {
@@ -182,13 +172,22 @@ namespace Application.Services
 
                 if (!anotherSysAdminExists)
                 {
-                    throw new InvalidOperationException("The last SysAdmin account cannot be deleted.");
+                    throw new ConflictException("The last SysAdmin account cannot be deleted.");
                 }
             }
 
             _repository.Delete(user);
             await _repository.SaveChangesAsync();
-            return true;
+        }
+
+        private async Task<User> GetUserOrThrowAsync(int id)
+        {
+            var user = await _repository.GetByIdAsync(id);
+
+            if (user == null)
+                throw new NotFoundException("User not found.");
+
+            return user;
         }
     }
 }

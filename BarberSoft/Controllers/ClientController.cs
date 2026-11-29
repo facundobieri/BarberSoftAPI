@@ -26,37 +26,27 @@ namespace BarberSoft.Controllers
         public async Task<IActionResult> GetByName(string name)
         {
             var client = await _clientService.GetByNameAsync(name);
-            if (client == null) return NotFound();
             return Ok(client);
         }
 
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateClientRequest request)
         {
-            try
-            {
-                var created = await _clientService.CreateClientAsync(request);
-                return CreatedAtAction(nameof(GetByName), new { name = created.Name }, created);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            var created = await _clientService.CreateClientAsync(request);
+            return CreatedAtAction(nameof(GetByName), new { name = created.Name }, created);
         }
 
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateClientRequest request)
         {
             var updated = await _clientService.UpdateClientAsync(id, request);
-            if (updated == null) return NotFound();
             return Ok(updated);
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var result = await _clientService.DeleteClientAsync(id);
-            if (!result) return NotFound(new { message = "Client not found." });
+            await _clientService.DeleteClientAsync(id);
             return NoContent();
         }
     }

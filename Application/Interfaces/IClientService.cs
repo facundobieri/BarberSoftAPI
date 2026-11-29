@@ -8,9 +8,9 @@ namespace Application.Interfaces
     public interface IClientService
     {
         Task<IEnumerable<ClientDto>> GetAllAsync();
-        Task<ClientDto?> GetByNameAsync(string name);
+        Task<ClientDto> GetByNameAsync(string name);
         Task<ClientDto> CreateClientAsync(CreateClientRequest request);
-        Task<ClientDto?> UpdateClientAsync(int id, UpdateClientRequest request);
-        Task<bool> DeleteClientAsync(int id);
+        Task<ClientDto> UpdateClientAsync(int id, UpdateClientRequest request);
+        Task DeleteClientAsync(int id);
     }
 }

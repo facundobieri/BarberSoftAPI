@@ -1,4 +1,5 @@
 ﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
 using System;
@@ -18,16 +19,17 @@ namespace Application.Services
             foreach (var i in items) list.Add(i.MapToDto());
             return list;
         }
-        public async Task<ServiceDto?> GetByNameAsync(string name)
+        public async Task<ServiceDto> GetByNameAsync(string name)
         {
             var service = await _repository.GetByNameAsync(name);
-            return service == null ? null : service.MapToDto();
+            if (service == null) throw new NotFoundException("Service not found.");
+            return service.MapToDto();
         }
 
         public async Task<ServiceDto> CreateAsync(CreateServiceRequest request)
         {
             var existing = await _repository.GetByNameAsync(request.Name);
-            if (existing != null) throw new InvalidOperationException("A service with that name already exists.");
+            if (existing != null) throw new BusinessRuleException("A service with that name already exists.");
 
             var service = request.MapToEntity();
             await _repository.AddAsync(service);
@@ -35,10 +37,10 @@ namespace Application.Services
             return service.MapToDto();
         }
 
-        public async Task<ServiceDto?> UpdateAsync(int id, UpdateServiceRequest request)
+        public async Task<ServiceDto> UpdateAsync(int id, UpdateServiceRequest request)
         {
             var service = await _repository.GetByIdAsync(id);
-            if (service == null) return null;
+            if (service == null) throw new NotFoundException("Service not found.");
 
             request.UpdateFromRequest(service);
             _repository.Update(service);
@@ -46,13 +48,12 @@ namespace Application.Services
             return service.MapToDto();
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        public async Task DeleteAsync(int id)
         {
             var service = await _repository.GetByIdAsync(id);
-            if (service == null) return false;
+            if (service == null) throw new NotFoundException("Service not found.");
             _repository.Delete(service);
             await _repository.SaveChangesAsync();
-            return true;
         }
     }
 }

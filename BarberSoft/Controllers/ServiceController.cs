@@ -20,9 +20,8 @@ namespace BarberSoft.Controllers
         [HttpGet("byname/{name}")]
         public async Task<IActionResult> GetByName(string name)
         {
-            var s = await _serviceService.GetByNameAsync(name);
-            if (s == null) return NotFound();
-            return Ok(s);
+            var service = await _serviceService.GetByNameAsync(name);
+            return Ok(service);
         }
 
         [HttpPost]
@@ -38,7 +37,6 @@ namespace BarberSoft.Controllers
         public async Task<IActionResult> Update(int id, [FromBody] UpdateServiceRequest req)
         {
             var updated = await _serviceService.UpdateAsync(id, req);
-            if (updated == null) return NotFound();
             return Ok(updated);
         }
 
@@ -46,8 +44,7 @@ namespace BarberSoft.Controllers
         [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Delete(int id)
         {
-            var result = await _serviceService.DeleteAsync(id);
-            if (!result) return NotFound(new { message = "Service not found." });
+            await _serviceService.DeleteAsync(id);
             return NoContent();
         }
     }

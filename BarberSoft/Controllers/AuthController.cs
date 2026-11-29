@@ -60,19 +60,9 @@ namespace BarberSoft.Controllers
             if (!int.TryParse(userIdClaim, out int userId))
                 return Unauthorized();
 
-            try
-            {
-                var updatedUser = await _userService.UpdateMyProfileAsync(userId, request);
+            var updatedUser = await _userService.UpdateMyProfileAsync(userId, request);
 
-                if (updatedUser == null)
-                    return NotFound(new { message = "User not found." });
-
-                return Ok(updatedUser);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            return Ok(updatedUser);
         }
 
         [HttpPut("me/password")]
@@ -84,15 +74,7 @@ namespace BarberSoft.Controllers
             if (!int.TryParse(userIdClaim, out int userId))
                 return Unauthorized();
 
-            var result = await _userService.ChangeMyPasswordAsync(userId, request);
-
-            if (!result)
-            {
-                return BadRequest(new
-                {
-                    message = "Could not change the password. Check your current password."
-                });
-            }
+            await _userService.ChangeMyPasswordAsync(userId, request);
 
             return Ok(new
             {

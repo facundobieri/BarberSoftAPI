@@ -40,9 +40,6 @@ namespace BarberSoft.Controllers
         {
             var appointment = await _appointmentService.GetByIdAsync(id);
 
-            if (appointment == null)
-                return NotFound();
-
             if (User.IsInRole("Barber"))
             {
                 var userIdClaim = User.FindFirst("sub")?.Value;
@@ -51,7 +48,7 @@ namespace BarberSoft.Controllers
                     return Unauthorized();
 
                 if (appointment.UserId != userId)
-                    return NotFound();
+                    return NotFound(new { message = "Appointment not found." });
             }
 
             return Ok(appointment);
@@ -61,39 +58,18 @@ namespace BarberSoft.Controllers
         [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Create([FromBody] CreateAppointmentRequest request)
         {
-            try
-            {
-                var created = await _appointmentService.CreateAsync(request);
+            var created = await _appointmentService.CreateAsync(request);
 
-                return CreatedAtAction(
-                    nameof(GetById),
-                    new { id = created.Id },
-                    created
-                );
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
 
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateAppointmentRequest request)
         {
-            try
-            {
-                var updated = await _appointmentService.UpdateAsync(id, request);
+            var updated = await _appointmentService.UpdateAsync(id, request);
 
-                if (updated == null)
-                    return NotFound();
-
-                return Ok(updated);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            return Ok(updated);
         }
 
         [HttpPut("{id}/status")]
@@ -109,64 +85,31 @@ namespace BarberSoft.Controllers
 
                 var existingAppointment = await _appointmentService.GetByIdAsync(id);
 
-                if (existingAppointment == null)
-                    return NotFound();
-
                 if (existingAppointment.UserId != userId)
-                    return NotFound();
+                    return NotFound(new { message = "Appointment not found." });
             }
 
-            try
-            {
-                var appointment = await _appointmentService.ChangeStatusAsync(id, request);
+            var appointment = await _appointmentService.ChangeStatusAsync(id, request);
 
-                if (appointment == null)
-                    return NotFound();
-
-                return Ok(appointment);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            return Ok(appointment);
         }
 
         [HttpPut("{id}/payment")]
         [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> RegisterPayment(int id, [FromBody] RegisterPaymentRequest request)
         {
-            try
-            {
-                var appointment = await _appointmentService.RegisterPaymentAsync(id, request);
+            var appointment = await _appointmentService.RegisterPaymentAsync(id, request);
 
-                if (appointment == null)
-                    return NotFound();
-
-                return Ok(appointment);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            return Ok(appointment);
         }
 
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Delete(int id)
         {
-            try
-            {
-                var deleted = await _appointmentService.DeleteAsync(id);
+            await _appointmentService.DeleteAsync(id);
 
-                if (!deleted)
-                    return NotFound();
-
-                return NoContent();
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            return NoContent();
         }
     }
 }

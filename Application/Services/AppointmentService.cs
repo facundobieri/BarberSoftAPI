@@ -1,4 +1,5 @@
 ﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
 using Domain.Entities;
@@ -32,12 +33,9 @@ namespace Application.Services
             return appointments.Select(a => a.MapToDto()).ToList();
         }
 
-        public async Task<AppointmentDto?> GetByIdAsync(int id)
+        public async Task<AppointmentDto> GetByIdAsync(int id)
         {
-            var appointment = await _appointmentRepository.GetByIdAsync(id);
-
-            if (appointment == null)
-                return null;
+            var appointment = await GetAppointmentOrThrowAsync(id);
 
             return appointment.MapToDto();
         }
@@ -45,11 +43,11 @@ namespace Application.Services
         public async Task<AppointmentDto> CreateAsync(CreateAppointmentRequest request)
         {
             if (request.Start == default)
-                throw new InvalidOperationException("The appointment start date and time are required.");
+                throw new BusinessRuleException("The appointment start date and time are required.");
 
             if (request.Start <= DateTime.Now)
             {
-                throw new InvalidOperationException("Appointments cannot be booked in the past.");
+                throw new BusinessRuleException("Appointments cannot be booked in the past.");
             }
 
             var service = await ValidateReferencesAsync(
@@ -70,7 +68,7 @@ namespace Application.Services
                 );
 
             if (hasOverlap)
-                throw new InvalidOperationException("The barber already has an appointment at that time.");
+                throw new BusinessRuleException("The barber already has an appointment at that time.");
 
             var appointment = new Appointment
             {
@@ -97,36 +95,33 @@ namespace Application.Services
 
             if (start.DayOfWeek == DayOfWeek.Sunday)
             {
-                throw new InvalidOperationException("The barbershop is closed on Sundays.");
+                throw new BusinessRuleException("The barbershop is closed on Sundays.");
             }
 
             if (start.TimeOfDay < openingTime ||
                 end.TimeOfDay > closingTime ||
                 start.Date != end.Date)
             {
-                throw new InvalidOperationException("Appointments must start and end within business hours (09:00 to 19:00) on the same day.");
+                throw new BusinessRuleException("Appointments must start and end within business hours (09:00 to 19:00) on the same day.");
             }
         }
 
-        public async Task<AppointmentDto?> UpdateAsync(int id, UpdateAppointmentRequest request)
+        public async Task<AppointmentDto> UpdateAsync(int id, UpdateAppointmentRequest request)
         {
-            var appointment = await _appointmentRepository.GetByIdAsync(id);
-
-            if (appointment == null)
-                return null;
+            var appointment = await GetAppointmentOrThrowAsync(id);
 
             if (appointment.Status != AppointmentStatus.Scheduled || appointment.IsPaid)
             {
-                throw new InvalidOperationException("Paid, completed, or cancelled appointments cannot be updated.");
+                throw new BusinessRuleException("Paid, completed, or cancelled appointments cannot be updated.");
             }
 
             if (request.Start <= DateTime.Now)
             {
-                throw new InvalidOperationException("Appointments cannot be rescheduled to a time in the past.");
+                throw new BusinessRuleException("Appointments cannot be rescheduled to a time in the past.");
             }
 
             if (request.Start == default)
-                throw new InvalidOperationException("The appointment start date and time are required.");
+                throw new BusinessRuleException("The appointment start date and time are required.");
 
             var service = await ValidateReferencesAsync(
                 request.ClientId,
@@ -147,7 +142,7 @@ namespace Application.Services
                 );
 
             if (hasOverlap)
-                throw new InvalidOperationException("The barber already has an appointment at that time.");
+                throw new BusinessRuleException("The barber already has an appointment at that time.");
 
             appointment.ClientId = request.ClientId;
             appointment.ServiceId = request.ServiceId;
@@ -161,15 +156,12 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
-        public async Task<AppointmentDto?> ChangeStatusAsync(int id, ChangeAppointmentStatusRequest request)
+        public async Task<AppointmentDto> ChangeStatusAsync(int id, ChangeAppointmentStatusRequest request)
         {
-            var appointment = await _appointmentRepository.GetByIdAsync(id);
-
-            if (appointment == null)
-                return null;
+            var appointment = await GetAppointmentOrThrowAsync(id);
 
             if (request.Status == null)
-                throw new InvalidOperationException("The appointment status is required.");
+                throw new BusinessRuleException("The appointment status is required.");
 
             var newStatus = request.Status.Value;
 
@@ -179,7 +171,7 @@ namespace Application.Services
                 (appointment.Status == AppointmentStatus.InProgress && newStatus == AppointmentStatus.Completed);
 
             if (!validTransition)
-                throw new InvalidOperationException($"Cannot change the appointment status from {appointment.Status} to {newStatus}.");
+                throw new BusinessRuleException($"Cannot change the appointment status from {appointment.Status} to {newStatus}.");
 
             appointment.Status = newStatus;
 
@@ -188,21 +180,18 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
-        public async Task<AppointmentDto?> RegisterPaymentAsync(int id, RegisterPaymentRequest request)
+        public async Task<AppointmentDto> RegisterPaymentAsync(int id, RegisterPaymentRequest request)
         {
-            var appointment = await _appointmentRepository.GetByIdAsync(id);
-
-            if (appointment == null)
-                return null;
+            var appointment = await GetAppointmentOrThrowAsync(id);
 
             if (appointment.Status != AppointmentStatus.Completed)
             {
-                throw new InvalidOperationException("Payments can only be recorded for completed appointments.");
+                throw new BusinessRuleException("Payments can only be recorded for completed appointments.");
             }
 
             if (appointment.IsPaid)
             {
-                throw new InvalidOperationException("This appointment has already been paid.");
+                throw new BusinessRuleException("This appointment has already been paid.");
             }
 
             var paymentMethod = request.PaymentMethod?.Trim().ToLowerInvariant();
@@ -212,7 +201,7 @@ namespace Application.Services
                 "efectivo" => "Efectivo",
                 "transferencia" => "Transferencia",
                 "tarjeta" => "Tarjeta",
-                _ => throw new InvalidOperationException(
+                _ => throw new BusinessRuleException(
                     "The payment method must be Efectivo, Transferencia, or Tarjeta."
                 )
             };
@@ -226,23 +215,28 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        public async Task DeleteAsync(int id)
         {
-            var appointment = await _appointmentRepository.GetByIdAsync(id);
-
-            if (appointment == null)
-                return false;
+            var appointment = await GetAppointmentOrThrowAsync(id);
 
             if (appointment.IsPaid || appointment.Status == AppointmentStatus.Completed)
             {
-                throw new InvalidOperationException("Paid or completed appointments cannot be deleted.");
+                throw new BusinessRuleException("Paid or completed appointments cannot be deleted.");
             }
 
             _appointmentRepository.Delete(appointment);
 
             await _appointmentRepository.SaveChangesAsync();
+        }
 
-            return true;
+        private async Task<Appointment> GetAppointmentOrThrowAsync(int id)
+        {
+            var appointment = await _appointmentRepository.GetByIdAsync(id);
+
+            if (appointment == null)
+                throw new NotFoundException("Appointment not found.");
+
+            return appointment;
         }
 
         private async Task<Service> ValidateReferencesAsync(int clientId, int serviceId, int userId)
@@ -250,20 +244,20 @@ namespace Application.Services
             var client = await _clientRepository.GetByIdAsync(clientId);
 
             if (client == null)
-                throw new InvalidOperationException("Client not found.");
+                throw new BusinessRuleException("Client not found.");
 
             var service = await _serviceRepository.GetByIdAsync(serviceId);
 
             if (service == null || !service.IsActive)
-                throw new InvalidOperationException("The service does not exist or is inactive.");
+                throw new BusinessRuleException("The service does not exist or is inactive.");
 
             if (service.DurationInMinutes <= 0 || service.Price < 0)
-                throw new InvalidOperationException("The service has an invalid duration or price.");
+                throw new BusinessRuleException("The service has an invalid duration or price.");
 
             var user = await _userRepository.GetByIdAsync(userId);
 
             if (user == null || user.Role != UserRole.Barber)
-                throw new InvalidOperationException("The assigned user must have the Barber role.");
+                throw new BusinessRuleException("The assigned user must have the Barber role.");
 
             return service;
         }

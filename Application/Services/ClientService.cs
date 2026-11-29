@@ -1,4 +1,5 @@
 ﻿using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
 using System;
@@ -21,17 +22,17 @@ namespace Application.Services
             return list;
         }
 
-        public async Task<ClientDto?> GetByNameAsync(string name)
+        public async Task<ClientDto> GetByNameAsync(string name)
         {
             var client = await _repository.GetByNameAsync(name);
-            if (client == null) return null;
+            if (client == null) throw new NotFoundException("Client not found.");
             return client.MapToDto();
         }
 
         public async Task<ClientDto> CreateClientAsync(CreateClientRequest request)
         {
             var existing = await _repository.GetByNameAsync(request.Name);
-            if (existing != null) throw new InvalidOperationException("Client name already exists.");
+            if (existing != null) throw new BusinessRuleException("Client name already exists.");
 
             var client = request.MapToEntity();
             await _repository.AddAsync(client);
@@ -39,10 +40,10 @@ namespace Application.Services
             return client.MapToDto();
         }
 
-        public async Task<ClientDto?> UpdateClientAsync(int id, UpdateClientRequest request)
+        public async Task<ClientDto> UpdateClientAsync(int id, UpdateClientRequest request)
         {
             var client = await _repository.GetByIdAsync(id);
-            if (client == null) return null;
+            if (client == null) throw new NotFoundException("Client not found.");
 
             request.UpdateFromRequest(client);
             _repository.Update(client);
@@ -50,14 +51,13 @@ namespace Application.Services
             return client.MapToDto();
         }
 
-        public async Task<bool> DeleteClientAsync(int id)
+        public async Task DeleteClientAsync(int id)
         {
             var client = await _repository.GetByIdAsync(id);
-            if (client == null) return false;
+            if (client == null) throw new NotFoundException("Client not found.");
 
             _repository.Delete(client);
             await _repository.SaveChangesAsync();
-            return true;
         }
     }
 }

@@ -8,13 +8,37 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Options;
+using BarberSoft.Middleware;
 using BarberSoft.Security;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
 #region HTTP Services
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        // Los errores de validación automática ([Required], [Range], JSON inválido...)
+        // usan la misma forma { "message": "..." } que el resto de los errores.
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState.Values
+                .SelectMany(entry => entry.Errors)
+                .Select(error => error.ErrorMessage)
+                .Where(errorMessage => !string.IsNullOrWhiteSpace(errorMessage))
+                .Distinct();
+
+            var message = string.Join(" ", errors);
+
+            return new BadRequestObjectResult(new
+            {
+                message = string.IsNullOrWhiteSpace(message) ? "The request is invalid." : message
+            });
+        };
+    });
 builder.Services.AddOpenApi();
+
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // Use Nager.Date as the source for Argentine public holidays.
 builder.Services.AddHttpClient("Holidays", client =>
@@ -117,6 +141,9 @@ builder.Services.AddAuthorization();
 var app = builder.Build();
 
 #region Middleware
+// Primero en el pipeline, para atrapar las excepciones de todo lo que viene después (usa GlobalExceptionHandler).
+app.UseExceptionHandler(_ => { });
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
