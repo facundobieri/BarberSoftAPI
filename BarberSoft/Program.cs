@@ -10,17 +10,33 @@ using BarberSoft.Middleware;
 using BarberSoft.Security;
 using Microsoft.AspNetCore.Mvc;
 using System.Text;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 #region HTTP Services
 builder.Services.AddControllers()
+    // Los enums (estado del turno, rol) viajan como texto en el JSON: "Scheduled", "Barber".
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(options =>
     {
         // Los errores de validación automática ([Required], [Range], JSON inválido...)
         // usan la misma forma { "message": "..." } que el resto de los errores.
         options.InvalidModelStateResponseFactory = context =>
         {
+            // JSON mal formado o un valor del tipo equivocado (ej. "status": "Volando"): mensaje legible.
+            var jsonError = context.ModelState.Keys.FirstOrDefault(key =>
+                key.StartsWith('$') && context.ModelState[key]!.Errors.Count > 0);
+
+            if (jsonError != null)
+            {
+                var field = jsonError.TrimStart('$', '.');
+                return new BadRequestObjectResult(new
+                {
+                    message = field == "" ? "The request body is not valid JSON." : $"Invalid value for '{field}'."
+                });
+            }
+
             var errors = context.ModelState.Values
                 .SelectMany(entry => entry.Errors)
                 .Select(error => error.ErrorMessage)
@@ -38,13 +54,6 @@ builder.Services.AddControllers()
 builder.Services.AddOpenApi();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-
-// Use Nager.Date as the source for Argentine public holidays.
-builder.Services.AddHttpClient("Holidays", client =>
-{
-    client.BaseAddress = new Uri("https://nagerholidays.com/");
-    client.Timeout = TimeSpan.FromSeconds(10);
-});
 
 builder.Services.AddCors(options =>
 {

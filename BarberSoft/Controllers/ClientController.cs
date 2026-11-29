@@ -3,30 +3,30 @@ using Application.Interfaces;
 using BarberSoft.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Threading.Tasks;
 
 namespace BarberSoft.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
-
     public class ClientController : ControllerBase
     {
         private readonly IClientService _clientService;
         public ClientController(IClientService clientService) => _clientService = clientService;
 
+        // GET api/client          -> todos
+        // GET api/client?name=juan -> los que contienen "juan" en el nombre
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAll([FromQuery] string? name)
         {
-            var clients = await _clientService.GetAllAsync();
+            var clients = await _clientService.GetAllAsync(name);
             return Ok(clients);
         }
 
-        [HttpGet("byname/{name}")]
-        public async Task<IActionResult> GetByName(string name)
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetById(int id)
         {
-            var client = await _clientService.GetByNameAsync(name);
+            var client = await _clientService.GetByIdAsync(id);
             return Ok(client);
         }
 
@@ -34,7 +34,7 @@ namespace BarberSoft.Controllers
         public async Task<IActionResult> Create([FromBody] CreateClientRequest request)
         {
             var created = await _clientService.CreateClientAsync(request);
-            return CreatedAtAction(nameof(GetByName), new { name = created.Name }, created);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
 
         [HttpPut("{id}")]

@@ -1,7 +1,6 @@
 ﻿using Application.DTOs;
 using Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using BarberSoft.Security;
 
@@ -18,10 +17,10 @@ namespace BarberSoft.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll() => Ok(await _serviceService.GetAllAsync());
 
-        [HttpGet("byname/{name}")]
-        public async Task<IActionResult> GetByName(string name)
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetById(int id)
         {
-            var service = await _serviceService.GetByNameAsync(name);
+            var service = await _serviceService.GetByIdAsync(id);
             return Ok(service);
         }
 
@@ -30,7 +29,7 @@ namespace BarberSoft.Controllers
         public async Task<IActionResult> Create([FromBody] CreateServiceRequest req)
         {
             var created = await _serviceService.CreateAsync(req);
-            return CreatedAtAction(nameof(GetByName), new { name = created.Name }, created);
+            return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
 
         [HttpPut("{id}")]

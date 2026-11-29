@@ -2,38 +2,40 @@
 using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using Domain.Entities;
 
 namespace Application.Services
 {
     public class ClientService : IClientService
     {
         private readonly IClientRepository _repository;
+        private readonly IAppointmentRepository _appointmentRepository;
 
-        public ClientService(IClientRepository repository) => _repository = repository;
-
-        public async Task<IEnumerable<ClientDto>> GetAllAsync()
+        public ClientService(IClientRepository repository, IAppointmentRepository appointmentRepository)
         {
-            var clients = await _repository.GetAllAsync();
-            var list = new List<ClientDto>();
-            foreach (var c in clients) list.Add(c.MapToDto());
-            return list;
+            _repository = repository;
+            _appointmentRepository = appointmentRepository;
         }
 
-        public async Task<ClientDto> GetByNameAsync(string name)
+        // Sin nombre devuelve todos; con nombre, los que lo contienen.
+        public async Task<IEnumerable<ClientDto>> GetAllAsync(string? name)
         {
-            var client = await _repository.GetByNameAsync(name);
-            if (client == null) throw new NotFoundException("Client not found.");
+            var clients = string.IsNullOrWhiteSpace(name)
+                ? await _repository.GetAllAsync()
+                : await _repository.SearchByNameAsync(name);
+
+            return clients.Select(c => c.MapToDto()).ToList();
+        }
+
+        public async Task<ClientDto> GetByIdAsync(int id)
+        {
+            var client = await GetClientOrThrowAsync(id);
             return client.MapToDto();
         }
 
+        // Puede haber clientes con el mismo nombre: no se valida que sea único.
         public async Task<ClientDto> CreateClientAsync(CreateClientRequest request)
         {
-            var existing = await _repository.GetByNameAsync(request.Name);
-            if (existing != null) throw new BusinessRuleException("Client name already exists.");
-
             var client = request.MapToEntity();
             await _repository.AddAsync(client);
             await _repository.SaveChangesAsync();
@@ -42,8 +44,7 @@ namespace Application.Services
 
         public async Task<ClientDto> UpdateClientAsync(int id, UpdateClientRequest request)
         {
-            var client = await _repository.GetByIdAsync(id);
-            if (client == null) throw new NotFoundException("Client not found.");
+            var client = await GetClientOrThrowAsync(id);
 
             request.UpdateFromRequest(client);
             _repository.Update(client);
@@ -53,11 +54,23 @@ namespace Application.Services
 
         public async Task DeleteClientAsync(int id)
         {
-            var client = await _repository.GetByIdAsync(id);
-            if (client == null) throw new NotFoundException("Client not found.");
+            var client = await GetClientOrThrowAsync(id);
+
+            if (await _appointmentRepository.AnyAsync(a => a.ClientId == id))
+                throw new BusinessRuleException("The client has appointments and cannot be deleted.");
 
             _repository.Delete(client);
             await _repository.SaveChangesAsync();
+        }
+
+        private async Task<Client> GetClientOrThrowAsync(int id)
+        {
+            var client = await _repository.GetByIdAsync(id);
+
+            if (client == null)
+                throw new NotFoundException("Client not found.");
+
+            return client;
         }
     }
 }

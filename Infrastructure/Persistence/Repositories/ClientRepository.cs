@@ -1,7 +1,6 @@
 ﻿using Application.Interfaces;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using System.Threading.Tasks;
 
 namespace Infrastructure.Persistence.Repositories
 {
@@ -9,7 +8,9 @@ namespace Infrastructure.Persistence.Repositories
     {
         public ClientRepository(BarberSoftDbContext context) : base(context) { }
 
-        public async Task<Client?> GetByNameAsync(string name) =>
-            await _dbSet.FirstOrDefaultAsync(c => c.Name == name);
+        public async Task<IEnumerable<Client>> SearchByNameAsync(string name) =>
+            await _dbSet
+                .Where(c => c.Name.ToLower().Contains(name.Trim().ToLower()))
+                .ToListAsync();
     }
 }

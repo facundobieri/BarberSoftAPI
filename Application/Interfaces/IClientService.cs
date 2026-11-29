@@ -1,14 +1,11 @@
 ﻿using Application.DTOs;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace Application.Interfaces
 {
     public interface IClientService
     {
-        Task<IEnumerable<ClientDto>> GetAllAsync();
-        Task<ClientDto> GetByNameAsync(string name);
+        Task<IEnumerable<ClientDto>> GetAllAsync(string? name);
+        Task<ClientDto> GetByIdAsync(int id);
         Task<ClientDto> CreateClientAsync(CreateClientRequest request);
         Task<ClientDto> UpdateClientAsync(int id, UpdateClientRequest request);
         Task DeleteClientAsync(int id);

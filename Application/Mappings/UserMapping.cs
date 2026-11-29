@@ -1,9 +1,6 @@
 ﻿using Application.DTOs;
 using Domain.Entities;
 using Domain.Enum;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace Application.Mappings
 {
@@ -14,7 +11,7 @@ namespace Application.Mappings
             Id = user.Id,
             Name = user.Name,
             Email = user.Email,
-            Role = user.Role.ToString()
+            Role = user.Role
         };
 
         public static User MapToEntity(this CreateUserRequest request) => new User

@@ -2,27 +2,30 @@
 using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using Domain.Entities;
 
 namespace Application.Services
 {
     public class ServiceService : IServiceService
     {
         private readonly IServiceRepository _repository;
-        public ServiceService(IServiceRepository repository) =>_repository = repository;
+        private readonly IAppointmentRepository _appointmentRepository;
+
+        public ServiceService(IServiceRepository repository, IAppointmentRepository appointmentRepository)
+        {
+            _repository = repository;
+            _appointmentRepository = appointmentRepository;
+        }
+
         public async Task<IEnumerable<ServiceDto>> GetAllAsync()
         {
-            var items = await _repository.GetAllAsync();
-            var list = new List<ServiceDto>();
-            foreach (var i in items) list.Add(i.MapToDto());
-            return list;
+            var services = await _repository.GetAllAsync();
+            return services.Select(s => s.MapToDto()).ToList();
         }
-        public async Task<ServiceDto> GetByNameAsync(string name)
+
+        public async Task<ServiceDto> GetByIdAsync(int id)
         {
-            var service = await _repository.GetByNameAsync(name);
-            if (service == null) throw new NotFoundException("Service not found.");
+            var service = await GetServiceOrThrowAsync(id);
             return service.MapToDto();
         }
 
@@ -39,8 +42,7 @@ namespace Application.Services
 
         public async Task<ServiceDto> UpdateAsync(int id, UpdateServiceRequest request)
         {
-            var service = await _repository.GetByIdAsync(id);
-            if (service == null) throw new NotFoundException("Service not found.");
+            var service = await GetServiceOrThrowAsync(id);
 
             request.UpdateFromRequest(service);
             _repository.Update(service);
@@ -48,12 +50,26 @@ namespace Application.Services
             return service.MapToDto();
         }
 
+        // Un servicio con turnos no se borra (perdería el historial); se puede desactivar con isActive = false.
         public async Task DeleteAsync(int id)
         {
-            var service = await _repository.GetByIdAsync(id);
-            if (service == null) throw new NotFoundException("Service not found.");
+            var service = await GetServiceOrThrowAsync(id);
+
+            if (await _appointmentRepository.AnyAsync(a => a.ServiceId == id))
+                throw new BusinessRuleException("The service has appointments and cannot be deleted. Deactivate it instead.");
+
             _repository.Delete(service);
             await _repository.SaveChangesAsync();
+        }
+
+        private async Task<Service> GetServiceOrThrowAsync(int id)
+        {
+            var service = await _repository.GetByIdAsync(id);
+
+            if (service == null)
+                throw new NotFoundException("Service not found.");
+
+            return service;
         }
     }
 }

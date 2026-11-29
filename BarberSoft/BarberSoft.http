@@ -1,6 +1,197 @@
-@BarberSoft_HostAddress = http://localhost:5273
+@host = https://localhost:7284/api
 
-GET {{BarberSoft_HostAddress}}/weatherforecast/
-Accept: application/json
+# 1) Ejecutar el login y copiar el "token" de la respuesta en @token.
+@token = pegar-aca-el-token
 
-###
+### Login (SysAdmin inicial del seed)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "sysadmin@barbersoft.com",
+  "password": "Sysadmin2026!"
+}
+
+### Mi perfil
+GET {{host}}/auth/me
+Authorization: Bearer {{token}}
+
+### Cambiar mi contraseña
+PUT {{host}}/auth/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "currentPassword": "Sysadmin2026!",
+  "newPassword": "NuevaClave2026!"
+}
+
+### ---------- Usuarios ----------
+
+### Listar usuarios
+GET {{host}}/user
+Authorization: Bearer {{token}}
+
+### Crear barbero (Admin o SysAdmin)
+POST {{host}}/user
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Pepito",
+  "email": "pepito@barbersoft.com",
+  "password": "Barbero2026!"
+}
+
+### Crear Admin o SysAdmin (solo SysAdmin)
+POST {{host}}/user/privileged
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Admin Uno",
+  "email": "admin@barbersoft.com",
+  "password": "Admin2026!",
+  "role": "Admin"
+}
+
+### Editar usuario
+PUT {{host}}/user/2
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Pepito Pérez"
+}
+
+### Borrar usuario
+DELETE {{host}}/user/2
+Authorization: Bearer {{token}}
+
+### ---------- Clientes ----------
+
+### Listar clientes
+GET {{host}}/client
+Authorization: Bearer {{token}}
+
+### Buscar clientes por nombre
+GET {{host}}/client?name=garcía
+Authorization: Bearer {{token}}
+
+### Obtener cliente
+GET {{host}}/client/1
+Authorization: Bearer {{token}}
+
+### Crear cliente
+POST {{host}}/client
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Juan García",
+  "phone": "+5491100000000"
+}
+
+### Editar cliente
+PUT {{host}}/client/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "phone": "+5491111111111"
+}
+
+### Borrar cliente (Admin o SysAdmin; no si tiene turnos)
+DELETE {{host}}/client/4
+Authorization: Bearer {{token}}
+
+### ---------- Servicios ----------
+
+### Listar servicios
+GET {{host}}/services
+Authorization: Bearer {{token}}
+
+### Obtener servicio
+GET {{host}}/services/1
+Authorization: Bearer {{token}}
+
+### Crear servicio (Admin o SysAdmin)
+POST {{host}}/services
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Lavado",
+  "price": 80,
+  "durationInMinutes": 15,
+  "isActive": true
+}
+
+### Desactivar servicio
+PUT {{host}}/services/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### Borrar servicio (no si tiene turnos)
+DELETE {{host}}/services/5
+Authorization: Bearer {{token}}
+
+### ---------- Turnos ----------
+
+### Listar turnos (un barbero ve solo los suyos)
+GET {{host}}/appointments
+Authorization: Bearer {{token}}
+
+### Obtener turno
+GET {{host}}/appointments/1
+Authorization: Bearer {{token}}
+
+### Crear turno (userId = barbero; si lo crea un barbero se ignora y se usa él mismo)
+POST {{host}}/appointments
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "clientId": 1,
+  "serviceId": 1,
+  "userId": 2,
+  "start": "2026-12-15T10:00:00"
+}
+
+### Reprogramar turno
+PUT {{host}}/appointments/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "clientId": 1,
+  "serviceId": 2,
+  "userId": 2,
+  "start": "2026-12-15T11:00:00"
+}
+
+### Completar (y cobrar) turno
+PUT {{host}}/appointments/1/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "Completed"
+}
+
+### Cancelar turno
+PUT {{host}}/appointments/1/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "Cancelled"
+}
+
+### Borrar turno (solo cancelados o agendados que no empezaron)
+DELETE {{host}}/appointments/1
+Authorization: Bearer {{token}}

@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using System.Linq.Expressions;
 
 namespace Application.Interfaces
 {
@@ -12,5 +10,8 @@ namespace Application.Interfaces
         void Update(T entity);
         void Delete(T entity);
         Task SaveChangesAsync();
+
+        // ¿Existe alguna fila que cumpla la condición? Se resuelve en la base (SELECT EXISTS).
+        Task<bool> AnyAsync(Expression<Func<T, bool>> predicate);
     }
 }

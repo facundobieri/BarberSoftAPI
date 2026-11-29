@@ -1,6 +1,5 @@
 ﻿using Domain.Entities;
 using Domain.Enum;
-using System.Threading.Tasks;
 
 namespace Application.Interfaces
 {

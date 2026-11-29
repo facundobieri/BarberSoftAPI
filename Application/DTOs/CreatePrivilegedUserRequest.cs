@@ -1,10 +1,12 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Domain.Enum;
+using System.ComponentModel.DataAnnotations;
 
 namespace Application.DTOs
 {
     public class CreatePrivilegedUserRequest : CreateUserRequest
     {
         [Required]
-        public string Role { get; set; } = string.Empty;
+        [EnumDataType(typeof(UserRole))]
+        public UserRole? Role { get; set; }
     }
 }

@@ -1,7 +1,6 @@
 ﻿using Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using System.Linq.Expressions;
 
 namespace Infrastructure.Persistence.Repositories
 {
@@ -33,5 +32,8 @@ namespace Infrastructure.Persistence.Repositories
 
         public virtual async Task SaveChangesAsync() =>
             await _context.SaveChangesAsync();
+
+        public virtual async Task<bool> AnyAsync(Expression<Func<T, bool>> predicate) =>
+            await _dbSet.AnyAsync(predicate);
     }
 }

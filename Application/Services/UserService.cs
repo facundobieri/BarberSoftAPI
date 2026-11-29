@@ -3,9 +3,6 @@ using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
 using Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Domain.Enum;
 
@@ -14,11 +11,13 @@ namespace Application.Services
     public class UserService : IUserService
     {
         private readonly IUserRepository _repository;
+        private readonly IAppointmentRepository _appointmentRepository;
         private readonly IPasswordHasher<User> _passwordHasher;
 
-        public UserService(IUserRepository repository, IPasswordHasher<User> passwordHasher)
+        public UserService(IUserRepository repository, IAppointmentRepository appointmentRepository, IPasswordHasher<User> passwordHasher)
         {
             _repository = repository;
+            _appointmentRepository = appointmentRepository;
             _passwordHasher = passwordHasher;
         }
 
@@ -59,8 +58,9 @@ namespace Application.Services
 
         public async Task<UserDto> CreatePrivilegedUserAsync(CreatePrivilegedUserRequest request)
         {
-            if (!Enum.TryParse<UserRole>(request.Role, true, out var role)
-                || (role != UserRole.Admin && role != UserRole.SysAdmin))
+            var role = request.Role!.Value;
+
+            if (role != UserRole.Admin && role != UserRole.SysAdmin)
             {
                 throw new BusinessRuleException("The role must be Admin or SysAdmin.");
             }
@@ -177,6 +177,9 @@ namespace Application.Services
             {
                 throw new BusinessRuleException("The last SysAdmin account cannot be deleted.");
             }
+
+            if (await _appointmentRepository.AnyAsync(a => a.UserId == id))
+                throw new BusinessRuleException("The user has appointments assigned and cannot be deleted.");
 
             _repository.Delete(user);
             await _repository.SaveChangesAsync();
