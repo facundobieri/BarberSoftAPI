@@ -10,8 +10,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.Extensions.Options;
 using BarberSoft.Security;
 
-var initializeSysAdmin = args is ["init-sysadmin"];
-var builder = WebApplication.CreateBuilder(initializeSysAdmin ? [] : args);
+var builder = WebApplication.CreateBuilder(args);
 
 #region HTTP Services
 builder.Services.AddControllers();
@@ -116,19 +115,6 @@ builder.Services.AddAuthorization();
 #endregion
 
 var app = builder.Build();
-
-if (initializeSysAdmin)
-{
-    await using (app)
-    {
-        await using var scope = app.Services.CreateAsyncScope();
-        Environment.ExitCode = await SysAdminInitializer.RunAsync(
-            scope.ServiceProvider.GetRequiredService<BarberSoftDbContext>(),
-            scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>());
-    }
-
-    return;
-}
 
 #region Middleware
 if (app.Environment.IsDevelopment())

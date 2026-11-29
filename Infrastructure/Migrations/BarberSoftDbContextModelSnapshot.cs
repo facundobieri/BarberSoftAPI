@@ -194,6 +194,16 @@ namespace Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Email = "sysadmin@barbersoft.com",
+                            Name = "SysAdmin",
+                            PasswordHash = "AQAAAAIAAYagAAAAEDe5zfKZyUdO2nB6oro9T0aS+no0eT/B40Xo/KSRdh1AN5F3vyUD1yFjrYjJhqfETw==",
+                            Role = "SysAdmin"
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.Appointment", b =>

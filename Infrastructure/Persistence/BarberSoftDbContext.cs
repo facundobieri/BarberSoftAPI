@@ -53,6 +53,19 @@ namespace Infrastructure.Persistence
 
         private void SeedData(ModelBuilder modelBuilder)
         {
+            // SysAdmin inicial. El hash corresponde a la contraseña documentada en el README
+            // (generado con PasswordHasher<User>); se cambia con PUT api/auth/me/password.
+            modelBuilder.Entity<User>().HasData(
+                new User
+                {
+                    Id = 1,
+                    Name = "SysAdmin",
+                    Email = "sysadmin@barbersoft.com",
+                    PasswordHash = "AQAAAAIAAYagAAAAEDe5zfKZyUdO2nB6oro9T0aS+no0eT/B40Xo/KSRdh1AN5F3vyUD1yFjrYjJhqfETw==",
+                    Role = UserRole.SysAdmin
+                }
+            );
+
             modelBuilder.Entity<Client>().HasData(
                 new Client
                 {
