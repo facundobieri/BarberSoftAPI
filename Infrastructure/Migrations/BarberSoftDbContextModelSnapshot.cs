@@ -29,6 +29,15 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime>("End")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsPaid")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("PaymentDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ServiceId")
                         .HasColumnType("INTEGER");
 
@@ -42,11 +51,16 @@ namespace Infrastructure.Migrations
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ClientId");
 
                     b.HasIndex("ServiceId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Appointments");
                 });
@@ -166,7 +180,7 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Password")
+                    b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -180,32 +194,6 @@ namespace Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Email = "sysadmin@example.com",
-                            Name = "Sysadmin",
-                            Password = "Sysadmin123",
-                            Role = "SysAdmin"
-                        },
-                        new
-                        {
-                            Id = 2,
-                            Email = "barber@example.com",
-                            Name = "Barber",
-                            Password = "Barber@12345",
-                            Role = "Barber"
-                        },
-                        new
-                        {
-                            Id = 3,
-                            Email = "admin@example.com",
-                            Name = "Admin",
-                            Password = "Admin@12345",
-                            Role = "Admin"
-                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.Appointment", b =>
@@ -219,6 +207,12 @@ namespace Infrastructure.Migrations
                     b.HasOne("Domain.Entities.Service", null)
                         .WithMany()
                         .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

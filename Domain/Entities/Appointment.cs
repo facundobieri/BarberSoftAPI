@@ -31,7 +31,15 @@ namespace Domain.Entities
         public decimal TotalAmount { get; set; }
 
         [Required]
-        public AppointmentStatus Status { get; set; } 
+        public AppointmentStatus Status { get; set; }
 
+        // Identifies the barber assigned to the appointment.
+        public int UserId { get; set; }
+
+        public bool IsPaid { get; set; } = false;
+
+        public string? PaymentMethod { get; set; }
+
+        public DateTime? PaymentDate { get; set; }
     }
 }

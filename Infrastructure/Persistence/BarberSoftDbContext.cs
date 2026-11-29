@@ -16,7 +16,6 @@ namespace Infrastructure.Persistence
         public DbSet<Service> Services { get; set; }
         public DbSet<User> Users { get; set; }
 
-
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -43,41 +42,17 @@ namespace Infrastructure.Persistence
                 .WithMany()
                 .HasForeignKey(a => a.ServiceId)
                 .OnDelete(DeleteBehavior.Restrict);
-            // Seed data
+
+            modelBuilder.Entity<Appointment>()
+                .HasOne<User>()
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
             SeedData(modelBuilder);
         }
 
         private void SeedData(ModelBuilder modelBuilder)
         {
-            // SysAdmin user
-            modelBuilder.Entity<User>().HasData(
-                new User
-                {
-                    Id = 1,
-                    Name = "Sysadmin",
-                    Email = "sysadmin@example.com",
-                    Password = "Sysadmin123",
-                    Role = UserRole.SysAdmin
-                },
-                new User
-                {
-                    Id = 2,
-                    Name = "Barber",
-                    Email = "barber@example.com",
-                    Password = "Barber@12345",
-                    Role = UserRole.Barber
-                },
-                new User
-                {
-                    Id = 3,
-                    Name = "Admin",
-                    Email = "admin@example.com",
-                    Password = "Admin@12345",
-                    Role = UserRole.Admin
-                }
-            );
-
-            // Sample clients
             modelBuilder.Entity<Client>().HasData(
                 new Client
                 {
@@ -99,7 +74,6 @@ namespace Infrastructure.Persistence
                 }
             );
 
-            // Sample services
             modelBuilder.Entity<Service>().HasData(
                 new Service
                 {

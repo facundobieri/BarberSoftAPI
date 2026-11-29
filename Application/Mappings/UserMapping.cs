@@ -21,16 +21,13 @@ namespace Application.Mappings
         {
             Name = request.Name,
             Email = request.Email,
-            Password = request.Password,
-            Role = Enum.TryParse<UserRole>(request.Role, out var role) ? role : UserRole.Barber
+            Role = UserRole.Barber
         };
 
         public static void UpdateFromRequest(this UpdateUserRequest request, User user)
         {
             if (!string.IsNullOrWhiteSpace(request.Name)) user.Name = request.Name;
             if (!string.IsNullOrWhiteSpace(request.Email)) user.Email = request.Email;
-            if (!string.IsNullOrWhiteSpace(request.Password)) user.Password = request.Password;
-            if (Enum.TryParse<UserRole>(request.Role, out var role)) user.Role = role;
         }
     }
 }

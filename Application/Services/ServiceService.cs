@@ -27,7 +27,7 @@ namespace Application.Services
         public async Task<ServiceDto> CreateAsync(CreateServiceRequest request)
         {
             var existing = await _repository.GetByNameAsync(request.Name);
-            if (existing != null) throw new InvalidOperationException("Service with same name exists.");
+            if (existing != null) throw new InvalidOperationException("A service with that name already exists.");
 
             var service = request.MapToEntity();
             await _repository.AddAsync(service);

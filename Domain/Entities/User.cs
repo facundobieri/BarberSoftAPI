@@ -22,8 +22,7 @@ namespace Domain.Entities
         public string Email { get; set; }
 
         [Required]
-        [MinLength(6)]
-        public string Password { get; set; }
+        public string PasswordHash { get; set; } = string.Empty;
 
         [Required]
         public UserRole Role { get; set; }
