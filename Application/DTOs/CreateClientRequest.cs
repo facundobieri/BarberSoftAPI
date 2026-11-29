@@ -1,12 +1,15 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Application.DTOs
 {
     public class CreateClientRequest
     {
-        public string Name { get; set; }
-        public string Phone { get; set; }
+        [Required]
+        [StringLength(100)]
+        public string Name { get; set; } = string.Empty;
+
+        [Required]
+        [StringLength(20)]
+        public string Phone { get; set; } = string.Empty;
     }
 }

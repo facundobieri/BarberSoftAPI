@@ -45,9 +45,7 @@ namespace Application.Services
 
         public async Task<UserDto> CreateUserAsync(CreateUserRequest request)
         {
-            var existingUsername = await _repository.GetByUsernameAsync(request.Name);
-            if (existingUsername != null)
-                throw new BusinessRuleException("Username already exists.");
+            await EnsureNameIsAvailableAsync(request.Name);
 
             var existingEmail = await _repository.GetByEmailAsync(request.Email);
             if (existingEmail != null)
@@ -66,6 +64,8 @@ namespace Application.Services
             {
                 throw new BusinessRuleException("The role must be Admin or SysAdmin.");
             }
+
+            await EnsureNameIsAvailableAsync(request.Name);
 
             var existingUser = await _repository.GetByEmailAsync(request.Email);
 
@@ -96,6 +96,9 @@ namespace Application.Services
                 throw new ForbiddenException("An Admin can only update Barber accounts.");
             }
 
+            if (!string.IsNullOrWhiteSpace(request.Name))
+                await EnsureNameIsAvailableAsync(request.Name, user.Id);
+
             if (!string.IsNullOrWhiteSpace(request.Email) && request.Email != user.Email)
             {
                 var existingEmail = await _repository.GetByEmailAsync(request.Email);
@@ -122,14 +125,13 @@ namespace Application.Services
                 if (string.IsNullOrWhiteSpace(request.Name))
                     throw new BusinessRuleException("Name cannot be blank.");
 
+                await EnsureNameIsAvailableAsync(request.Name, userId);
+
                 user.Name = request.Name.Trim();
             }
 
             if (request.Email != null)
             {
-                if (string.IsNullOrWhiteSpace(request.Email))
-                    throw new BusinessRuleException("Email cannot be blank.");
-
                 var email = request.Email.Trim();
 
                 var existingUser = await _repository.GetByEmailAsync(email);
@@ -173,11 +175,20 @@ namespace Application.Services
             if (user.Role == UserRole.SysAdmin &&
                 await _repository.CountByRoleAsync(UserRole.SysAdmin) <= 1)
             {
-                throw new ConflictException("The last SysAdmin account cannot be deleted.");
+                throw new BusinessRuleException("The last SysAdmin account cannot be deleted.");
             }
 
             _repository.Delete(user);
             await _repository.SaveChangesAsync();
+        }
+
+        // El nombre de usuario es único, sin distinguir mayúsculas: no puede haber dos "Pepito".
+        private async Task EnsureNameIsAvailableAsync(string name, int? currentUserId = null)
+        {
+            var existingUser = await _repository.GetByUsernameAsync(name);
+
+            if (existingUser != null && existingUser.Id != currentUserId)
+                throw new BusinessRuleException("Username already exists.");
         }
 
         private async Task<User> GetUserOrThrowAsync(int id)

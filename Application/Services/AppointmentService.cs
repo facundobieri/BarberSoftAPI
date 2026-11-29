@@ -10,11 +10,9 @@ namespace Application.Services
     public class AppointmentService : IAppointmentService
     {
         // Cambios de estado que se pueden pedir a mano. "En curso" no está: es automático por horario.
-        // InProgress figura como origen solo por compatibilidad con turnos guardados con ese estado.
         private static readonly Dictionary<AppointmentStatus, AppointmentStatus[]> AllowedTransitions = new()
         {
             [AppointmentStatus.Scheduled] = [AppointmentStatus.Completed, AppointmentStatus.Cancelled],
-            [AppointmentStatus.InProgress] = [AppointmentStatus.Completed, AppointmentStatus.Cancelled],
         };
 
         private readonly IAppointmentRepository _appointmentRepository;
@@ -58,14 +56,16 @@ namespace Application.Services
         {
             var barberId = ResolveBarberId(request.UserId, userId, isBarber);
 
-            var (service, end) = await ValidateScheduleAsync(request.ClientId, request.ServiceId, barberId, request.Start);
+            var start = request.Start!.Value;
+
+            var (service, end) = await ValidateScheduleAsync(request.ClientId, request.ServiceId, barberId, start);
 
             var appointment = new Appointment
             {
                 ClientId = request.ClientId,
                 ServiceId = request.ServiceId,
                 UserId = barberId,
-                Start = request.Start,
+                Start = start,
                 End = end,
                 TotalAmount = service.Price,
                 Status = AppointmentStatus.Scheduled
@@ -89,13 +89,15 @@ namespace Application.Services
 
             var barberId = ResolveBarberId(request.UserId, userId, isBarber);
 
+            var start = request.Start!.Value;
+
             var (service, end) = await ValidateScheduleAsync(
-                request.ClientId, request.ServiceId, barberId, request.Start, excludeAppointmentId: id);
+                request.ClientId, request.ServiceId, barberId, start, excludeAppointmentId: id);
 
             appointment.ClientId = request.ClientId;
             appointment.ServiceId = request.ServiceId;
             appointment.UserId = barberId;
-            appointment.Start = request.Start;
+            appointment.Start = start;
             appointment.End = end;
             appointment.TotalAmount = service.Price;
 
@@ -186,17 +188,12 @@ namespace Application.Services
         private async Task<(Service Service, DateTime End)> ValidateScheduleAsync(
             int clientId, int serviceId, int barberId, DateTime start, int? excludeAppointmentId = null)
         {
-            if (start == default)
-                throw new BusinessRuleException("The appointment start date and time are required.");
-
             if (start <= DateTime.Now)
                 throw new BusinessRuleException("Appointments cannot be booked in the past.");
 
             var service = await ValidateReferencesAsync(clientId, serviceId, barberId);
 
             var end = start.AddMinutes(service.DurationInMinutes);
-
-            ValidateBusinessHours(start, end);
 
             var hasOverlap = await _appointmentRepository
                 .HasOverlappingAppointmentAsync(barberId, start, end, excludeAppointmentId);
@@ -205,22 +202,6 @@ namespace Application.Services
                 throw new BusinessRuleException("The barber already has an appointment at that time.");
 
             return (service, end);
-        }
-
-        private static void ValidateBusinessHours(DateTime start, DateTime end)
-        {
-            var openingTime = new TimeSpan(9, 0, 0);
-            var closingTime = new TimeSpan(19, 0, 0);
-
-            if (start.DayOfWeek == DayOfWeek.Sunday)
-                throw new BusinessRuleException("The barbershop is closed on Sundays.");
-
-            if (start.TimeOfDay < openingTime ||
-                end.TimeOfDay > closingTime ||
-                start.Date != end.Date)
-            {
-                throw new BusinessRuleException("Appointments must start and end within business hours (09:00 to 19:00) on the same day.");
-            }
         }
 
         private async Task<Service> ValidateReferencesAsync(int clientId, int serviceId, int userId)
@@ -234,9 +215,6 @@ namespace Application.Services
 
             if (service == null || !service.IsActive)
                 throw new BusinessRuleException("The service does not exist or is inactive.");
-
-            if (service.DurationInMinutes <= 0 || service.Price < 0)
-                throw new BusinessRuleException("The service has an invalid duration or price.");
 
             var user = await _userRepository.GetByIdAsync(userId);
 

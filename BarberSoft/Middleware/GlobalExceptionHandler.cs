@@ -24,7 +24,6 @@ namespace BarberSoft.Middleware
                 NotFoundException => (StatusCodes.Status404NotFound, exception.Message),
                 BusinessRuleException => (StatusCodes.Status400BadRequest, exception.Message),
                 ForbiddenException => (StatusCodes.Status403Forbidden, exception.Message),
-                ConflictException => (StatusCodes.Status409Conflict, exception.Message),
                 UnauthorizedException => (StatusCodes.Status401Unauthorized, exception.Message),
                 _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
             };

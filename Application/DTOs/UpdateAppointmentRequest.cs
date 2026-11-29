@@ -15,6 +15,8 @@ namespace Application.DTOs
         [Range(1, int.MaxValue)]
         public int? UserId { get; set; }
 
-        public DateTime Start { get; set; }
+        // Nullable + [Required]: un DateTime común nunca es null, así que [Required] solo no detectaría que falta.
+        [Required]
+        public DateTime? Start { get; set; }
     }
 }
