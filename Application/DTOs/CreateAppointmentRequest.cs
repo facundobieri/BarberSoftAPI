@@ -11,8 +11,9 @@ namespace Application.DTOs
         [Range(1, int.MaxValue)]
         public int ServiceId { get; set; }
 
+        // Barbero del turno. Lo envía Admin/SysAdmin; si el que crea es un barbero, se ignora y se usa él mismo.
         [Range(1, int.MaxValue)]
-        public int UserId { get; set; }
+        public int? UserId { get; set; }
 
         public DateTime Start { get; set; }
     }

@@ -20,10 +20,6 @@ namespace Application.DTOs
 
         public AppointmentStatus Status { get; set; }
 
-        public bool IsPaid { get; set; }
-
-        public string? PaymentMethod { get; set; }
-
         public DateTime? PaymentDate { get; set; }
     }
 }

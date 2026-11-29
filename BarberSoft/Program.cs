@@ -87,10 +87,7 @@ builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 #region JWT Configuration
 
 // La clave secreta va en User Secrets (nunca en appsettings.json ni en el repo).
-var secretForKey = builder.Configuration["Authentication:SecretForKey"];
-if (string.IsNullOrWhiteSpace(secretForKey) || secretForKey.Length < 32)
-    throw new InvalidOperationException(
-        "Missing 'Authentication:SecretForKey' in User Secrets (at least 32 characters). See README.");
+var secretForKey = builder.Configuration["Authentication:SecretForKey"] ?? string.Empty;
 
 // Qué tiene que verificar .NET en el JWT de cada request y contra qué valores.
 builder.Services.AddAuthentication("Bearer")
@@ -112,6 +109,12 @@ builder.Services.AddAuthorization();
 #endregion
 
 var app = builder.Build();
+
+// Sin la clave la API no puede firmar ni validar tokens, así que no arranca.
+// Va después de Build() para que las herramientas de EF (migraciones) funcionen aunque falte la clave.
+if (secretForKey.Length < 32)
+    throw new InvalidOperationException(
+        "Missing 'Authentication:SecretForKey' in User Secrets (at least 32 characters). See README.");
 
 #region Middleware
 // Primero en el pipeline, para atrapar las excepciones de todo lo que viene después (usa GlobalExceptionHandler).

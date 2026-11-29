@@ -29,13 +29,7 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime>("End")
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsPaid")
-                        .HasColumnType("INTEGER");
-
                     b.Property<DateTime?>("PaymentDate")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PaymentMethod")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ServiceId")

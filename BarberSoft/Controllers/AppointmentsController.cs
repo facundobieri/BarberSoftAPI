@@ -35,37 +35,26 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
         public async Task<IActionResult> Create([FromBody] CreateAppointmentRequest request)
         {
-            var created = await _appointmentService.CreateAsync(request);
+            var created = await _appointmentService.CreateAsync(request, User.GetUserId(), User.IsBarber());
 
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
 
         [HttpPut("{id}")]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateAppointmentRequest request)
         {
-            var updated = await _appointmentService.UpdateAsync(id, request);
+            var updated = await _appointmentService.UpdateAsync(id, request, User.GetUserId(), User.IsBarber());
 
             return Ok(updated);
         }
 
+        // Completar (y cobrar) o cancelar.
         [HttpPut("{id}/status")]
-        [Authorize(Roles = Roles.All)]
         public async Task<IActionResult> ChangeStatus(int id, [FromBody] ChangeAppointmentStatusRequest request)
         {
             var appointment = await _appointmentService.ChangeStatusAsync(id, request, User.GetUserId(), User.IsBarber());
-
-            return Ok(appointment);
-        }
-
-        [HttpPut("{id}/payment")]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
-        public async Task<IActionResult> RegisterPayment(int id, [FromBody] RegisterPaymentRequest request)
-        {
-            var appointment = await _appointmentService.RegisterPaymentAsync(id, request);
 
             return Ok(appointment);
         }

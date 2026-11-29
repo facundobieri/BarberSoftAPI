@@ -9,6 +9,14 @@ namespace Application.Services
 {
     public class AppointmentService : IAppointmentService
     {
+        // Cambios de estado que se pueden pedir a mano. "En curso" no está: es automático por horario.
+        // InProgress figura como origen solo por compatibilidad con turnos guardados con ese estado.
+        private static readonly Dictionary<AppointmentStatus, AppointmentStatus[]> AllowedTransitions = new()
+        {
+            [AppointmentStatus.Scheduled] = [AppointmentStatus.Completed, AppointmentStatus.Cancelled],
+            [AppointmentStatus.InProgress] = [AppointmentStatus.Completed, AppointmentStatus.Cancelled],
+        };
+
         private readonly IAppointmentRepository _appointmentRepository;
         private readonly IClientRepository _clientRepository;
         private readonly IServiceRepository _serviceRepository;
@@ -45,46 +53,22 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
-        public async Task<AppointmentDto> CreateAsync(CreateAppointmentRequest request)
+        // Un barbero crea turnos solo para él; Admin y SysAdmin eligen el barbero.
+        public async Task<AppointmentDto> CreateAsync(CreateAppointmentRequest request, int userId, bool isBarber)
         {
-            if (request.Start == default)
-                throw new BusinessRuleException("The appointment start date and time are required.");
+            var barberId = ResolveBarberId(request.UserId, userId, isBarber);
 
-            if (request.Start <= DateTime.Now)
-            {
-                throw new BusinessRuleException("Appointments cannot be booked in the past.");
-            }
-
-            var service = await ValidateReferencesAsync(
-                request.ClientId,
-                request.ServiceId,
-                request.UserId
-            );
-
-            var end = request.Start.AddMinutes(service.DurationInMinutes);
-
-            ValidateBusinessHours(request.Start, end);
-
-            var hasOverlap = await _appointmentRepository
-                .HasOverlappingAppointmentAsync(
-                    request.UserId,
-                    request.Start,
-                    end
-                );
-
-            if (hasOverlap)
-                throw new BusinessRuleException("The barber already has an appointment at that time.");
+            var (service, end) = await ValidateScheduleAsync(request.ClientId, request.ServiceId, barberId, request.Start);
 
             var appointment = new Appointment
             {
                 ClientId = request.ClientId,
                 ServiceId = request.ServiceId,
-                UserId = request.UserId,
+                UserId = barberId,
                 Start = request.Start,
                 End = end,
                 TotalAmount = service.Price,
-                Status = AppointmentStatus.Scheduled,
-                IsPaid = false
+                Status = AppointmentStatus.Scheduled
             };
 
             await _appointmentRepository.AddAsync(appointment);
@@ -93,65 +77,24 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
-        private static void ValidateBusinessHours(DateTime start, DateTime end)
-        {
-            var openingTime = new TimeSpan(9, 0, 0);
-            var closingTime = new TimeSpan(19, 0, 0);
-
-            if (start.DayOfWeek == DayOfWeek.Sunday)
-            {
-                throw new BusinessRuleException("The barbershop is closed on Sundays.");
-            }
-
-            if (start.TimeOfDay < openingTime ||
-                end.TimeOfDay > closingTime ||
-                start.Date != end.Date)
-            {
-                throw new BusinessRuleException("Appointments must start and end within business hours (09:00 to 19:00) on the same day.");
-            }
-        }
-
-        public async Task<AppointmentDto> UpdateAsync(int id, UpdateAppointmentRequest request)
+        // Reprogramar: solo turnos agendados. Un barbero solo los suyos y sin pasarlos a otro barbero.
+        public async Task<AppointmentDto> UpdateAsync(int id, UpdateAppointmentRequest request, int userId, bool isBarber)
         {
             var appointment = await GetAppointmentOrThrowAsync(id);
 
-            if (appointment.Status != AppointmentStatus.Scheduled || appointment.IsPaid)
-            {
-                throw new BusinessRuleException("Paid, completed, or cancelled appointments cannot be updated.");
-            }
+            EnsureBarberOwnsAppointment(appointment, userId, isBarber);
 
-            if (request.Start <= DateTime.Now)
-            {
-                throw new BusinessRuleException("Appointments cannot be rescheduled to a time in the past.");
-            }
+            if (appointment.Status != AppointmentStatus.Scheduled)
+                throw new BusinessRuleException("Only scheduled appointments can be rescheduled.");
 
-            if (request.Start == default)
-                throw new BusinessRuleException("The appointment start date and time are required.");
+            var barberId = ResolveBarberId(request.UserId, userId, isBarber);
 
-            var service = await ValidateReferencesAsync(
-                request.ClientId,
-                request.ServiceId,
-                request.UserId
-            );
-
-            var end = request.Start.AddMinutes(service.DurationInMinutes);
-
-            ValidateBusinessHours(request.Start, end);
-
-            var hasOverlap = await _appointmentRepository
-                .HasOverlappingAppointmentAsync(
-                    request.UserId,
-                    request.Start,
-                    end,
-                    id
-                );
-
-            if (hasOverlap)
-                throw new BusinessRuleException("The barber already has an appointment at that time.");
+            var (service, end) = await ValidateScheduleAsync(
+                request.ClientId, request.ServiceId, barberId, request.Start, excludeAppointmentId: id);
 
             appointment.ClientId = request.ClientId;
             appointment.ServiceId = request.ServiceId;
-            appointment.UserId = request.UserId;
+            appointment.UserId = barberId;
             appointment.Start = request.Start;
             appointment.End = end;
             appointment.TotalAmount = service.Price;
@@ -161,24 +104,31 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
+        // Completar (y cobrar) o cancelar. Completar registra el cobro del monto del servicio.
         public async Task<AppointmentDto> ChangeStatusAsync(int id, ChangeAppointmentStatusRequest request, int userId, bool isBarber)
         {
             var appointment = await GetAppointmentOrThrowAsync(id);
 
             EnsureBarberOwnsAppointment(appointment, userId, isBarber);
 
-            if (request.Status == null)
-                throw new BusinessRuleException("The appointment status is required.");
+            var newStatus = request.Status!.Value;
 
-            var newStatus = request.Status.Value;
+            if (newStatus == AppointmentStatus.InProgress)
+                throw new BusinessRuleException("The in-progress status is set automatically during the appointment time.");
 
-            bool validTransition =
-                (appointment.Status == AppointmentStatus.Scheduled && (newStatus == AppointmentStatus.InProgress || newStatus == AppointmentStatus.Cancelled))
-                ||
-                (appointment.Status == AppointmentStatus.InProgress && newStatus == AppointmentStatus.Completed);
+            var isValidTransition = AllowedTransitions.TryGetValue(appointment.Status, out var allowed)
+                && allowed.Contains(newStatus);
 
-            if (!validTransition)
+            if (!isValidTransition)
                 throw new BusinessRuleException($"Cannot change the appointment status from {appointment.Status} to {newStatus}.");
+
+            if (newStatus == AppointmentStatus.Completed)
+            {
+                if (DateTime.Now < appointment.Start)
+                    throw new BusinessRuleException("An appointment cannot be completed before it starts.");
+
+                appointment.PaymentDate = DateTime.Now;
+            }
 
             appointment.Status = newStatus;
 
@@ -187,49 +137,16 @@ namespace Application.Services
             return appointment.MapToDto();
         }
 
-        public async Task<AppointmentDto> RegisterPaymentAsync(int id, RegisterPaymentRequest request)
-        {
-            var appointment = await GetAppointmentOrThrowAsync(id);
-
-            if (appointment.Status != AppointmentStatus.Completed)
-            {
-                throw new BusinessRuleException("Payments can only be recorded for completed appointments.");
-            }
-
-            if (appointment.IsPaid)
-            {
-                throw new BusinessRuleException("This appointment has already been paid.");
-            }
-
-            var paymentMethod = request.PaymentMethod?.Trim().ToLowerInvariant();
-
-            string method = paymentMethod switch
-            {
-                "efectivo" => "Efectivo",
-                "transferencia" => "Transferencia",
-                "tarjeta" => "Tarjeta",
-                _ => throw new BusinessRuleException(
-                    "The payment method must be Efectivo, Transferencia, or Tarjeta."
-                )
-            };
-
-            appointment.IsPaid = true;
-            appointment.PaymentMethod = method;
-            appointment.PaymentDate = DateTime.UtcNow;
-
-            await _appointmentRepository.SaveChangesAsync();
-
-            return appointment.MapToDto();
-        }
-
+        // Eliminar: solo turnos cancelados o agendados que todavía no empezaron (cargados por error).
         public async Task DeleteAsync(int id)
         {
             var appointment = await GetAppointmentOrThrowAsync(id);
 
-            if (appointment.IsPaid || appointment.Status == AppointmentStatus.Completed)
-            {
-                throw new BusinessRuleException("Paid or completed appointments cannot be deleted.");
-            }
+            var canDelete = appointment.Status == AppointmentStatus.Cancelled
+                || (appointment.Status == AppointmentStatus.Scheduled && DateTime.Now < appointment.Start);
+
+            if (!canDelete)
+                throw new BusinessRuleException("Only cancelled appointments or scheduled ones that have not started can be deleted.");
 
             _appointmentRepository.Delete(appointment);
 
@@ -251,6 +168,59 @@ namespace Application.Services
         {
             if (isBarber && appointment.UserId != userId)
                 throw new NotFoundException("Appointment not found.");
+        }
+
+        // El barbero del turno: el propio usuario si es barbero; el que se eligió si es Admin o SysAdmin.
+        private static int ResolveBarberId(int? requestedBarberId, int userId, bool isBarber)
+        {
+            if (isBarber)
+                return userId;
+
+            if (requestedBarberId == null)
+                throw new BusinessRuleException("The barber (userId) is required.");
+
+            return requestedBarberId.Value;
+        }
+
+        // Reglas comunes a crear y reprogramar. Devuelve el servicio (para el precio) y la hora de fin.
+        private async Task<(Service Service, DateTime End)> ValidateScheduleAsync(
+            int clientId, int serviceId, int barberId, DateTime start, int? excludeAppointmentId = null)
+        {
+            if (start == default)
+                throw new BusinessRuleException("The appointment start date and time are required.");
+
+            if (start <= DateTime.Now)
+                throw new BusinessRuleException("Appointments cannot be booked in the past.");
+
+            var service = await ValidateReferencesAsync(clientId, serviceId, barberId);
+
+            var end = start.AddMinutes(service.DurationInMinutes);
+
+            ValidateBusinessHours(start, end);
+
+            var hasOverlap = await _appointmentRepository
+                .HasOverlappingAppointmentAsync(barberId, start, end, excludeAppointmentId);
+
+            if (hasOverlap)
+                throw new BusinessRuleException("The barber already has an appointment at that time.");
+
+            return (service, end);
+        }
+
+        private static void ValidateBusinessHours(DateTime start, DateTime end)
+        {
+            var openingTime = new TimeSpan(9, 0, 0);
+            var closingTime = new TimeSpan(19, 0, 0);
+
+            if (start.DayOfWeek == DayOfWeek.Sunday)
+                throw new BusinessRuleException("The barbershop is closed on Sundays.");
+
+            if (start.TimeOfDay < openingTime ||
+                end.TimeOfDay > closingTime ||
+                start.Date != end.Date)
+            {
+                throw new BusinessRuleException("Appointments must start and end within business hours (09:00 to 19:00) on the same day.");
+            }
         }
 
         private async Task<Service> ValidateReferencesAsync(int clientId, int serviceId, int userId)

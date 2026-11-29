@@ -36,10 +36,7 @@ namespace Domain.Entities
         // Identifies the barber assigned to the appointment.
         public int UserId { get; set; }
 
-        public bool IsPaid { get; set; } = false;
-
-        public string? PaymentMethod { get; set; }
-
+        // Fecha en que se completó y cobró el turno (el monto es TotalAmount).
         public DateTime? PaymentDate { get; set; }
     }
 }

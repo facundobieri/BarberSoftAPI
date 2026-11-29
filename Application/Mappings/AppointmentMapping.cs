@@ -1,5 +1,6 @@
 ﻿using Application.DTOs;
 using Domain.Entities;
+using Domain.Enum;
 
 namespace Application.Mappings
 {
@@ -16,11 +17,23 @@ namespace Application.Mappings
                 ServiceId = appointment.ServiceId,
                 UserId = appointment.UserId,
                 TotalAmount = appointment.TotalAmount,
-                Status = appointment.Status,
-                IsPaid = appointment.IsPaid,
-                PaymentMethod = appointment.PaymentMethod,
+                Status = GetCurrentStatus(appointment),
                 PaymentDate = appointment.PaymentDate
             };
+        }
+
+        // "En curso" no se guarda: un turno agendado se muestra en curso mientras transcurre su horario.
+        private static AppointmentStatus GetCurrentStatus(Appointment appointment)
+        {
+            var now = DateTime.Now;
+
+            if (appointment.Status == AppointmentStatus.Scheduled &&
+                now >= appointment.Start && now < appointment.End)
+            {
+                return AppointmentStatus.InProgress;
+            }
+
+            return appointment.Status;
         }
     }
 }

@@ -11,6 +11,5 @@ namespace BarberSoft.Security
         public const string SysAdmin = nameof(UserRole.SysAdmin);
 
         public const string AdminOrSysAdmin = Admin + "," + SysAdmin;
-        public const string All = Barber + "," + Admin + "," + SysAdmin;
     }
 }
