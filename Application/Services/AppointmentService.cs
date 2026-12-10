@@ -9,12 +9,6 @@ namespace Application.Services
 {
     public class AppointmentService : IAppointmentService
     {
-        // Cambios de estado que se pueden pedir a mano. "En curso" no está: es automático por horario.
-        private static readonly Dictionary<AppointmentStatus, AppointmentStatus[]> AllowedTransitions = new()
-        {
-            [AppointmentStatus.Scheduled] = [AppointmentStatus.Completed, AppointmentStatus.Cancelled],
-        };
-
         private readonly IAppointmentRepository _appointmentRepository;
         private readonly IClientRepository _clientRepository;
         private readonly IServiceRepository _serviceRepository;
@@ -115,13 +109,11 @@ namespace Application.Services
 
             var newStatus = request.Status!.Value;
 
-            if (newStatus == AppointmentStatus.InProgress)
-                throw new BusinessRuleException("The in-progress status is set automatically during the appointment time.");
+            // A mano solo se completa o se cancela ("En curso" es automático), y solo un turno agendado.
+            if (newStatus != AppointmentStatus.Completed && newStatus != AppointmentStatus.Cancelled)
+                throw new BusinessRuleException("The status can only be changed to Completed or Cancelled.");
 
-            var isValidTransition = AllowedTransitions.TryGetValue(appointment.Status, out var allowed)
-                && allowed.Contains(newStatus);
-
-            if (!isValidTransition)
+            if (appointment.Status != AppointmentStatus.Scheduled)
                 throw new BusinessRuleException($"Cannot change the appointment status from {appointment.Status} to {newStatus}.");
 
             if (newStatus == AppointmentStatus.Completed)
