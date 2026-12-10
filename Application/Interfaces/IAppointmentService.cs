@@ -8,9 +8,9 @@ namespace Application.Interfaces
 
         Task<AppointmentDto> GetByIdAsync(int id, int userId, bool isBarber);
 
-        Task<AppointmentDto> CreateAsync(CreateAppointmentRequest request, int userId, bool isBarber);
+        Task<AppointmentDto> CreateAsync(AppointmentRequest request, int userId, bool isBarber);
 
-        Task<AppointmentDto> UpdateAsync(int id, UpdateAppointmentRequest request, int userId, bool isBarber);
+        Task<AppointmentDto> UpdateAsync(int id, AppointmentRequest request, int userId, bool isBarber);
 
         Task<AppointmentDto> ChangeStatusAsync(int id, ChangeAppointmentStatusRequest request, int userId, bool isBarber);
 

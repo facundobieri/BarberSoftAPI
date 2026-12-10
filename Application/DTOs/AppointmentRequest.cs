@@ -3,7 +3,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Application.DTOs
 {
-    public class UpdateAppointmentRequest
+    // Datos para crear o reprogramar un turno.
+    public class AppointmentRequest
     {
         [Range(1, int.MaxValue)]
         public int ClientId { get; set; }
@@ -11,7 +12,7 @@ namespace Application.DTOs
         [Range(1, int.MaxValue)]
         public int ServiceId { get; set; }
 
-        // Barbero del turno. Lo envía Admin/SysAdmin; si el que crea es un barbero, se ignora y se usa él mismo.
+        // Barbero del turno. Lo envía Admin/SysAdmin; si el usuario es un barbero, se ignora y se usa él mismo.
         [Range(1, int.MaxValue)]
         public int? UserId { get; set; }
 

@@ -1,5 +1,4 @@
 using Application.DTOs;
-using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
 using Domain.Entities;
@@ -11,36 +10,28 @@ namespace Application.Services
     {
         private readonly IUserRepository _repository;
         private readonly IPasswordHasher<User> _passwordHasher;
-        private readonly ITokenService _tokenService;
 
-        public AuthService(IUserRepository repository, IPasswordHasher<User> passwordHasher, ITokenService tokenService)
+        public AuthService(IUserRepository repository, IPasswordHasher<User> passwordHasher)
         {
             _repository = repository;
             _passwordHasher = passwordHasher;
-            _tokenService = tokenService;
         }
 
-        // Valida las credenciales y, si son correctas, genera el token.
-        public async Task<LoginResponse> LoginAsync(LoginRequest request)
+        // Devuelve el usuario si el email y la contraseña son correctos; si no, null.
+        public async Task<UserDto?> ValidateCredentialsAsync(LoginRequest request)
         {
             var user = await _repository.GetByEmailAsync(request.Email);
 
             if (user == null)
-                throw new UnauthorizedException("Invalid credentials.");
+                return null;
 
             // La contraseña se guarda hasheada: se compara el hash, nunca el texto plano.
             var result = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
 
             if (result == PasswordVerificationResult.Failed)
-                throw new UnauthorizedException("Invalid credentials.");
+                return null;
 
-            var userDto = user.MapToDto();
-
-            return new LoginResponse
-            {
-                User = userDto,
-                Token = _tokenService.GenerateToken(userDto)
-            };
+            return user.MapToDto();
         }
     }
 }

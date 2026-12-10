@@ -2,7 +2,6 @@
 using Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using BarberSoft.Security;
 
 namespace BarberSoft.Controllers
 {
@@ -25,7 +24,7 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
+        [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Create([FromBody] CreateServiceRequest req)
         {
             var created = await _serviceService.CreateAsync(req);
@@ -33,7 +32,7 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPut("{id}")]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
+        [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateServiceRequest req)
         {
             var updated = await _serviceService.UpdateAsync(id, req);
@@ -41,7 +40,7 @@ namespace BarberSoft.Controllers
         }
 
         [HttpDelete("{id}")]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
+        [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Delete(int id)
         {
             await _serviceService.DeleteAsync(id);

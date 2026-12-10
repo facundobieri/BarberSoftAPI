@@ -11,11 +11,13 @@ namespace BarberSoft.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
+        private readonly JwtTokenService _jwtTokenService;
         private readonly IUserService _userService;
 
-        public AuthController(IAuthService authService, IUserService userService)
+        public AuthController(IAuthService authService, JwtTokenService jwtTokenService, IUserService userService)
         {
             _authService = authService;
+            _jwtTokenService = jwtTokenService;
             _userService = userService;
         }
 
@@ -24,16 +26,21 @@ namespace BarberSoft.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            var response = await _authService.LoginAsync(request);
+            var user = await _authService.ValidateCredentialsAsync(request);
 
-            return Ok(response);
+            if (user == null)
+                return Unauthorized(new { message = "Invalid credentials." });
+
+            var token = _jwtTokenService.GenerateToken(user);
+
+            return Ok(new { user, token });
         }
 
         [HttpGet("me")]
         [Authorize]
         public async Task<IActionResult> Me()
         {
-            var user = await _userService.GetUserByIdAsync(User.GetUserId(), User.IsSysAdmin());
+            var user = await _userService.GetUserByIdAsync(User.GetUserId(), User.IsInRole("SysAdmin"));
 
             return Ok(user);
         }

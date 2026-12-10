@@ -1,6 +1,5 @@
 ﻿using Application.DTOs;
 using Application.Interfaces;
-using BarberSoft.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +16,7 @@ namespace BarberSoft.Controllers
         [HttpGet]
         public async Task<IActionResult> GetUsersAsync()
         {
-            var users = await _userService.GetAllUsersAsync(User.IsSysAdmin());
+            var users = await _userService.GetAllUsersAsync(User.IsInRole("SysAdmin"));
 
             return Ok(users);
         }
@@ -25,13 +24,13 @@ namespace BarberSoft.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetUserById(int id)
         {
-            var userDto = await _userService.GetUserByIdAsync(id, User.IsSysAdmin());
+            var userDto = await _userService.GetUserByIdAsync(id, User.IsInRole("SysAdmin"));
 
             return Ok(userDto);
         }
 
         [HttpPost]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
+        [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> CreateUserAsync([FromBody] CreateUserRequest request)
         {
             var userDto = await _userService.CreateUserAsync(request);
@@ -39,7 +38,7 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPost("privileged")]
-        [Authorize(Roles = Roles.SysAdmin)]
+        [Authorize(Roles = "SysAdmin")]
         public async Task<IActionResult> CreatePrivilegedUserAsync([FromBody] CreatePrivilegedUserRequest request)
         {
             var userDto = await _userService.CreatePrivilegedUserAsync(request);
@@ -47,19 +46,19 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPut("{id}")]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
+        [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> UpdateUserAsync(int id, [FromBody] UpdateUserRequest request)
         {
-            var isSysAdmin = User.IsSysAdmin();
+            var isSysAdmin = User.IsInRole("SysAdmin");
             var userDto = await _userService.UpdateUserAsync(id, request, isSysAdmin);
             return Ok(userDto);
         }
 
         [HttpDelete("{id}")]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
+        [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> DeleteUserAsync(int id)
         {
-            var isSysAdmin = User.IsSysAdmin();
+            var isSysAdmin = User.IsInRole("SysAdmin");
             await _userService.DeleteUserAsync(id, isSysAdmin);
             return NoContent();
         }

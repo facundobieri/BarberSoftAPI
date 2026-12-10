@@ -4,6 +4,6 @@ namespace Application.Interfaces
 {
     public interface IAuthService
     {
-        Task<LoginResponse> LoginAsync(LoginRequest request);
+        Task<UserDto?> ValidateCredentialsAsync(LoginRequest request);
     }
 }

@@ -52,7 +52,7 @@ namespace Application.Services
         }
 
         // Un barbero crea turnos solo para él; Admin y SysAdmin eligen el barbero.
-        public async Task<AppointmentDto> CreateAsync(CreateAppointmentRequest request, int userId, bool isBarber)
+        public async Task<AppointmentDto> CreateAsync(AppointmentRequest request, int userId, bool isBarber)
         {
             var barberId = ResolveBarberId(request.UserId, userId, isBarber);
 
@@ -78,7 +78,7 @@ namespace Application.Services
         }
 
         // Reprogramar: solo turnos agendados. Un barbero solo los suyos y sin pasarlos a otro barbero.
-        public async Task<AppointmentDto> UpdateAsync(int id, UpdateAppointmentRequest request, int userId, bool isBarber)
+        public async Task<AppointmentDto> UpdateAsync(int id, AppointmentRequest request, int userId, bool isBarber)
         {
             var appointment = await GetAppointmentOrThrowAsync(id);
 

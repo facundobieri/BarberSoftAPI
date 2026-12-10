@@ -1,6 +1,5 @@
 ﻿using Application.DTOs;
 using Application.Interfaces;
-using BarberSoft.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -45,7 +44,7 @@ namespace BarberSoft.Controllers
         }
 
         [HttpDelete("{id}")]
-        [Authorize(Roles = Roles.AdminOrSysAdmin)]
+        [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> Delete(int id)
         {
             await _clientService.DeleteClientAsync(id);

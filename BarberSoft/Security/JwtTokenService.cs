@@ -1,5 +1,4 @@
 using Application.DTOs;
-using Application.Interfaces;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -7,7 +6,7 @@ using System.Text;
 
 namespace BarberSoft.Security
 {
-    public class JwtTokenService : ITokenService
+    public class JwtTokenService
     {
         private readonly IConfiguration _config;
 
