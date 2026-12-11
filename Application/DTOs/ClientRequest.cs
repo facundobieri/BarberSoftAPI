@@ -2,7 +2,8 @@
 
 namespace Application.DTOs
 {
-    public class CreateClientRequest
+    // Datos para crear o editar un cliente (PUT reemplaza todos los campos).
+    public class ClientRequest
     {
         [Required]
         [StringLength(100)]

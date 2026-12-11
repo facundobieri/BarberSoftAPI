@@ -43,8 +43,8 @@ Content-Type: application/json
   "password": "Barbero2026!"
 }
 
-### Crear Admin o SysAdmin (solo SysAdmin)
-POST {{host}}/user/privileged
+### Crear Admin o SysAdmin (mismo endpoint con "role"; solo SysAdmin)
+POST {{host}}/user
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
@@ -92,12 +92,13 @@ Content-Type: application/json
   "phone": "+5491100000000"
 }
 
-### Editar cliente
+### Editar cliente (PUT reemplaza todos los campos)
 PUT {{host}}/client/1
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
+  "name": "Juan García",
   "phone": "+5491111111111"
 }
 
@@ -127,12 +128,15 @@ Content-Type: application/json
   "isActive": true
 }
 
-### Desactivar servicio
+### Editar o desactivar servicio (PUT reemplaza todos los campos)
 PUT {{host}}/services/1
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
+  "name": "Corte Clásico",
+  "price": 150,
+  "durationInMinutes": 30,
   "isActive": false
 }
 

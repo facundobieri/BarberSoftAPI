@@ -2,7 +2,8 @@
 
 namespace Application.DTOs
 {
-    public class CreateServiceRequest
+    // Datos para crear o editar un servicio (PUT reemplaza todos los campos).
+    public class ServiceRequest
     {
         [Required]
         [StringLength(150)]

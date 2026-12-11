@@ -29,19 +29,12 @@ namespace BarberSoft.Controllers
             return Ok(userDto);
         }
 
+        // Sin "role" crea un Barber; un SysAdmin puede mandar "role": "Admin" o "SysAdmin".
         [HttpPost]
         [Authorize(Roles = "Admin,SysAdmin")]
         public async Task<IActionResult> CreateUserAsync([FromBody] CreateUserRequest request)
         {
-            var userDto = await _userService.CreateUserAsync(request);
-            return CreatedAtAction(nameof(GetUserById), new { id = userDto.Id }, userDto);
-        }
-
-        [HttpPost("privileged")]
-        [Authorize(Roles = "SysAdmin")]
-        public async Task<IActionResult> CreatePrivilegedUserAsync([FromBody] CreatePrivilegedUserRequest request)
-        {
-            var userDto = await _userService.CreatePrivilegedUserAsync(request);
+            var userDto = await _userService.CreateUserAsync(request, User.IsInRole("SysAdmin"));
             return CreatedAtAction(nameof(GetUserById), new { id = userDto.Id }, userDto);
         }
 

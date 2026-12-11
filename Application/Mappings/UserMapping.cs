@@ -18,7 +18,7 @@ namespace Application.Mappings
         {
             Name = request.Name,
             Email = request.Email,
-            Role = UserRole.Barber
+            Role = request.Role ?? UserRole.Barber
         };
 
         public static void UpdateFromRequest(this UpdateUserRequest request, User user)

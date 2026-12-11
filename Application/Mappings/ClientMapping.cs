@@ -12,16 +12,16 @@ namespace Application.Mappings
             Phone = client.Phone
         };
 
-        public static Client MapToEntity(this CreateClientRequest request) => new Client
+        public static Client MapToEntity(this ClientRequest request) => new Client
         {
             Name = request.Name,
             Phone = request.Phone
         };
 
-        public static void UpdateFromRequest(this UpdateClientRequest request, Client client)
+        public static void UpdateFromRequest(this ClientRequest request, Client client)
         {
-            if (!string.IsNullOrWhiteSpace(request.Name)) client.Name = request.Name;
-            if (!string.IsNullOrWhiteSpace(request.Phone)) client.Phone = request.Phone;
+            client.Name = request.Name;
+            client.Phone = request.Phone;
         }
     }
 }

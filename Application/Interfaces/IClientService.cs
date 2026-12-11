@@ -6,8 +6,8 @@ namespace Application.Interfaces
     {
         Task<IEnumerable<ClientDto>> GetAllAsync(string? name);
         Task<ClientDto> GetByIdAsync(int id);
-        Task<ClientDto> CreateClientAsync(CreateClientRequest request);
-        Task<ClientDto> UpdateClientAsync(int id, UpdateClientRequest request);
+        Task<ClientDto> CreateClientAsync(ClientRequest request);
+        Task<ClientDto> UpdateClientAsync(int id, ClientRequest request);
         Task DeleteClientAsync(int id);
     }
 }

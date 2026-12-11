@@ -5,29 +5,29 @@ namespace Application.Mappings
 {
     public static class ServiceMapping
     {
-        public static ServiceDto MapToDto(this Service s) => new ServiceDto
+        public static ServiceDto MapToDto(this Service service) => new ServiceDto
         {
-            Id = s.Id,
-            Name = s.Name,
-            Price = s.Price,
-            DurationInMinutes = s.DurationInMinutes,
-            IsActive = s.IsActive
+            Id = service.Id,
+            Name = service.Name,
+            Price = service.Price,
+            DurationInMinutes = service.DurationInMinutes,
+            IsActive = service.IsActive
         };
 
-        public static Service MapToEntity(this CreateServiceRequest r) => new Service
+        public static Service MapToEntity(this ServiceRequest request) => new Service
         {
-            Name = r.Name,
-            Price = r.Price,
-            DurationInMinutes = r.DurationInMinutes,
-            IsActive = r.IsActive
+            Name = request.Name,
+            Price = request.Price,
+            DurationInMinutes = request.DurationInMinutes,
+            IsActive = request.IsActive
         };
 
-        public static void UpdateFromRequest(this UpdateServiceRequest r, Service s)
+        public static void UpdateFromRequest(this ServiceRequest request, Service service)
         {
-            if (!string.IsNullOrWhiteSpace(r.Name)) s.Name = r.Name;
-            if (r.Price.HasValue) s.Price = r.Price.Value;
-            if (r.DurationInMinutes.HasValue) s.DurationInMinutes = r.DurationInMinutes.Value;
-            if (r.IsActive.HasValue) s.IsActive = r.IsActive.Value;
+            service.Name = request.Name;
+            service.Price = request.Price;
+            service.DurationInMinutes = request.DurationInMinutes;
+            service.IsActive = request.IsActive;
         }
     }
 }

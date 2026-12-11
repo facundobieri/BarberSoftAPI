@@ -34,7 +34,7 @@ namespace Application.Services
         }
 
         // Puede haber clientes con el mismo nombre: no se valida que sea único.
-        public async Task<ClientDto> CreateClientAsync(CreateClientRequest request)
+        public async Task<ClientDto> CreateClientAsync(ClientRequest request)
         {
             var client = request.MapToEntity();
             await _repository.AddAsync(client);
@@ -42,12 +42,11 @@ namespace Application.Services
             return client.MapToDto();
         }
 
-        public async Task<ClientDto> UpdateClientAsync(int id, UpdateClientRequest request)
+        public async Task<ClientDto> UpdateClientAsync(int id, ClientRequest request)
         {
             var client = await GetClientOrThrowAsync(id);
 
             request.UpdateFromRequest(client);
-            _repository.Update(client);
             await _repository.SaveChangesAsync();
             return client.MapToDto();
         }

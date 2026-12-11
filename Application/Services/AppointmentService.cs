@@ -52,7 +52,8 @@ namespace Application.Services
 
             var start = request.Start!.Value;
 
-            var (service, end) = await ValidateScheduleAsync(request.ClientId, request.ServiceId, barberId, start);
+            var service = await ValidateAppointmentAsync(request.ClientId, request.ServiceId, barberId, start);
+            var end = start.AddMinutes(service.DurationInMinutes);
 
             var appointment = new Appointment
             {
@@ -85,8 +86,8 @@ namespace Application.Services
 
             var start = request.Start!.Value;
 
-            var (service, end) = await ValidateScheduleAsync(
-                request.ClientId, request.ServiceId, barberId, start, excludeAppointmentId: id);
+            var service = await ValidateAppointmentAsync(request.ClientId, request.ServiceId, barberId, start, excludeAppointmentId: id);
+            var end = start.AddMinutes(service.DurationInMinutes);
 
             appointment.ClientId = request.ClientId;
             appointment.ServiceId = request.ServiceId;
@@ -176,28 +177,13 @@ namespace Application.Services
             return requestedBarberId.Value;
         }
 
-        // Reglas comunes a crear y reprogramar. Devuelve el servicio (para el precio) y la hora de fin.
-        private async Task<(Service Service, DateTime End)> ValidateScheduleAsync(
+        // Reglas comunes a crear y reprogramar. Devuelve el servicio (para el precio y la duración).
+        private async Task<Service> ValidateAppointmentAsync(
             int clientId, int serviceId, int barberId, DateTime start, int? excludeAppointmentId = null)
         {
             if (start <= DateTime.Now)
                 throw new BusinessRuleException("Appointments cannot be booked in the past.");
 
-            var service = await ValidateReferencesAsync(clientId, serviceId, barberId);
-
-            var end = start.AddMinutes(service.DurationInMinutes);
-
-            var hasOverlap = await _appointmentRepository
-                .HasOverlappingAppointmentAsync(barberId, start, end, excludeAppointmentId);
-
-            if (hasOverlap)
-                throw new BusinessRuleException("The barber already has an appointment at that time.");
-
-            return (service, end);
-        }
-
-        private async Task<Service> ValidateReferencesAsync(int clientId, int serviceId, int userId)
-        {
             var client = await _clientRepository.GetByIdAsync(clientId);
 
             if (client == null)
@@ -208,10 +194,15 @@ namespace Application.Services
             if (service == null || !service.IsActive)
                 throw new BusinessRuleException("The service does not exist or is inactive.");
 
-            var user = await _userRepository.GetByIdAsync(userId);
+            var barber = await _userRepository.GetByIdAsync(barberId);
 
-            if (user == null || user.Role != UserRole.Barber)
+            if (barber == null || barber.Role != UserRole.Barber)
                 throw new BusinessRuleException("The assigned user must have the Barber role.");
+
+            var end = start.AddMinutes(service.DurationInMinutes);
+
+            if (await _appointmentRepository.HasOverlappingAppointmentAsync(barberId, start, end, excludeAppointmentId))
+                throw new BusinessRuleException("The barber already has an appointment at that time.");
 
             return service;
         }

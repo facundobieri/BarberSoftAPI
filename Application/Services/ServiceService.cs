@@ -29,7 +29,7 @@ namespace Application.Services
             return service.MapToDto();
         }
 
-        public async Task<ServiceDto> CreateAsync(CreateServiceRequest request)
+        public async Task<ServiceDto> CreateAsync(ServiceRequest request)
         {
             var existing = await _repository.GetByNameAsync(request.Name);
             if (existing != null) throw new BusinessRuleException("A service with that name already exists.");
@@ -40,12 +40,11 @@ namespace Application.Services
             return service.MapToDto();
         }
 
-        public async Task<ServiceDto> UpdateAsync(int id, UpdateServiceRequest request)
+        public async Task<ServiceDto> UpdateAsync(int id, ServiceRequest request)
         {
             var service = await GetServiceOrThrowAsync(id);
 
             request.UpdateFromRequest(service);
-            _repository.Update(service);
             await _repository.SaveChangesAsync();
             return service.MapToDto();
         }

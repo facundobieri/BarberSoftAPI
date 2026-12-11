@@ -1,37 +1,25 @@
 ﻿using Domain.Enum;
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Domain.Entities
 {
     public class Appointment
     {
-        [Key]
-        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }
 
-        [Required]
         public DateTime Start { get; set; }
 
-        [Required]
         public DateTime End { get; set; }
 
-        [Required]
-        [ForeignKey("Client")]
         public int ClientId { get; set; }
 
-        [Required]
-        [ForeignKey("Service")]
         public int ServiceId { get; set; }
 
-        [Required]
+        // Barbero asignado al turno.
+        public int UserId { get; set; }
+
         public decimal TotalAmount { get; set; }
 
-        [Required]
         public AppointmentStatus Status { get; set; }
-
-        // Identifies the barber assigned to the appointment.
-        public int UserId { get; set; }
 
         // Fecha en que se completó y cobró el turno (el monto es TotalAmount).
         public DateTime? PaymentDate { get; set; }

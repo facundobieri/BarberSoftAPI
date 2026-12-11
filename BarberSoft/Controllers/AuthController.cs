@@ -10,15 +10,13 @@ namespace BarberSoft.Controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
-        private readonly IAuthService _authService;
-        private readonly JwtTokenService _jwtTokenService;
         private readonly IUserService _userService;
+        private readonly JwtTokenService _jwtTokenService;
 
-        public AuthController(IAuthService authService, JwtTokenService jwtTokenService, IUserService userService)
+        public AuthController(IUserService userService, JwtTokenService jwtTokenService)
         {
-            _authService = authService;
-            _jwtTokenService = jwtTokenService;
             _userService = userService;
+            _jwtTokenService = jwtTokenService;
         }
 
         // POST porque recibe las credenciales por body y acredita un acceso.
@@ -26,7 +24,7 @@ namespace BarberSoft.Controllers
         [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
-            var user = await _authService.ValidateCredentialsAsync(request);
+            var user = await _userService.AuthenticateAsync(request);
 
             if (user == null)
                 return Unauthorized(new { message = "Invalid credentials." });

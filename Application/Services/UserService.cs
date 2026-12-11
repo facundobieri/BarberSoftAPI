@@ -3,8 +3,8 @@ using Application.Exceptions;
 using Application.Interfaces;
 using Application.Mappings;
 using Domain.Entities;
-using Microsoft.AspNetCore.Identity;
 using Domain.Enum;
+using Microsoft.AspNetCore.Identity;
 
 namespace Application.Services
 {
@@ -19,6 +19,23 @@ namespace Application.Services
             _repository = repository;
             _appointmentRepository = appointmentRepository;
             _passwordHasher = passwordHasher;
+        }
+
+        // Login: devuelve el usuario si el email y la contraseña son correctos; si no, null.
+        public async Task<UserDto?> AuthenticateAsync(LoginRequest request)
+        {
+            var user = await _repository.GetByEmailAsync(request.Email);
+
+            if (user == null)
+                return null;
+
+            // La contraseña se guarda hasheada: se compara el hash, nunca el texto plano.
+            var result = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+
+            if (result == PasswordVerificationResult.Failed)
+                return null;
+
+            return user.MapToDto();
         }
 
         // Solo un SysAdmin puede ver cuentas SysAdmin.
@@ -42,44 +59,17 @@ namespace Application.Services
             return users.Select(u => u.MapToDto());
         }
 
-        public async Task<UserDto> CreateUserAsync(CreateUserRequest request)
+        // Sin rol se crea un Barber. Crear un Admin o un SysAdmin solo lo puede hacer un SysAdmin.
+        public async Task<UserDto> CreateUserAsync(CreateUserRequest request, bool isSysAdmin)
         {
-            await EnsureNameIsAvailableAsync(request.Name);
+            if (request.Role != null && request.Role != UserRole.Barber && !isSysAdmin)
+                throw new ForbiddenException("Only a SysAdmin can create Admin or SysAdmin accounts.");
 
-            var existingEmail = await _repository.GetByEmailAsync(request.Email);
-            if (existingEmail != null)
-                throw new BusinessRuleException("Email already exists.");
+            await EnsureNameIsAvailableAsync(request.Name);
+            await EnsureEmailIsAvailableAsync(request.Email);
+
             var user = request.MapToEntity();
             user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
-            await _repository.AddAsync(user);
-            await _repository.SaveChangesAsync();
-            return user.MapToDto();
-        }
-
-        public async Task<UserDto> CreatePrivilegedUserAsync(CreatePrivilegedUserRequest request)
-        {
-            var role = request.Role!.Value;
-
-            if (role != UserRole.Admin && role != UserRole.SysAdmin)
-            {
-                throw new BusinessRuleException("The role must be Admin or SysAdmin.");
-            }
-
-            await EnsureNameIsAvailableAsync(request.Name);
-
-            var existingUser = await _repository.GetByEmailAsync(request.Email);
-
-            if (existingUser != null)
-            {
-                throw new BusinessRuleException("Email already exists.");
-            }
-
-            var user = request.MapToEntity();
-
-            user.Role = role;
-
-            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password
-            );
 
             await _repository.AddAsync(user);
             await _repository.SaveChangesAsync();
@@ -92,27 +82,21 @@ namespace Application.Services
             var user = await GetUserOrThrowAsync(id);
 
             if (!isSysAdmin && user.Role != UserRole.Barber)
-            {
                 throw new ForbiddenException("An Admin can only update Barber accounts.");
-            }
 
             if (!string.IsNullOrWhiteSpace(request.Name))
                 await EnsureNameIsAvailableAsync(request.Name, user.Id);
 
-            if (!string.IsNullOrWhiteSpace(request.Email) && request.Email != user.Email)
-            {
-                var existingEmail = await _repository.GetByEmailAsync(request.Email);
-                if (existingEmail != null)
-                    throw new BusinessRuleException("Email already exists.");
-            }
+            if (!string.IsNullOrWhiteSpace(request.Email))
+                await EnsureEmailIsAvailableAsync(request.Email, user.Id);
 
             request.UpdateFromRequest(user);
+
             if (!string.IsNullOrWhiteSpace(request.Password))
-            {
                 user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
-            }
-            _repository.Update(user);
+
             await _repository.SaveChangesAsync();
+
             return user.MapToDto();
         }
 
@@ -126,19 +110,13 @@ namespace Application.Services
                     throw new BusinessRuleException("Name cannot be blank.");
 
                 await EnsureNameIsAvailableAsync(request.Name, userId);
-
                 user.Name = request.Name.Trim();
             }
 
             if (request.Email != null)
             {
                 var email = request.Email.Trim();
-
-                var existingUser = await _repository.GetByEmailAsync(email);
-
-                if (existingUser != null && existingUser.Id != userId)
-                    throw new BusinessRuleException("Email already exists.");
-
+                await EnsureEmailIsAvailableAsync(email, userId);
                 user.Email = email;
             }
 
@@ -151,11 +129,7 @@ namespace Application.Services
         {
             var user = await GetUserOrThrowAsync(userId);
 
-            var result = _passwordHasher.VerifyHashedPassword(
-                user,
-                user.PasswordHash,
-                request.CurrentPassword
-            );
+            var result = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword);
 
             if (result == PasswordVerificationResult.Failed)
                 throw new BusinessRuleException("Could not change the password. Check your current password.");
@@ -168,10 +142,10 @@ namespace Application.Services
         public async Task DeleteUserAsync(int id, bool isSysAdmin)
         {
             var user = await GetUserOrThrowAsync(id);
+
             if (!isSysAdmin && user.Role != UserRole.Barber)
-            {
                 throw new ForbiddenException("An Admin can only delete Barber accounts.");
-            }
+
             if (user.Role == UserRole.SysAdmin &&
                 await _repository.CountByRoleAsync(UserRole.SysAdmin) <= 1)
             {
@@ -192,6 +166,15 @@ namespace Application.Services
 
             if (existingUser != null && existingUser.Id != currentUserId)
                 throw new BusinessRuleException("Username already exists.");
+        }
+
+        // El email es único. currentUserId permite que un usuario conserve su propio email al editar.
+        private async Task EnsureEmailIsAvailableAsync(string email, int? currentUserId = null)
+        {
+            var existingUser = await _repository.GetByEmailAsync(email);
+
+            if (existingUser != null && existingUser.Id != currentUserId)
+                throw new BusinessRuleException("Email already exists.");
         }
 
         private async Task<User> GetUserOrThrowAsync(int id)

@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Domain.Enum;
+using System.ComponentModel.DataAnnotations;
 
 namespace Application.DTOs
 {
@@ -15,5 +16,9 @@ namespace Application.DTOs
         [Required]
         [MinLength(8)]
         public string Password { get; set; } = string.Empty;
+
+        // Opcional: si no viene, se crea un Barber. Admin y SysAdmin solo los puede crear un SysAdmin.
+        [EnumDataType(typeof(UserRole))]
+        public UserRole? Role { get; set; }
     }
 }

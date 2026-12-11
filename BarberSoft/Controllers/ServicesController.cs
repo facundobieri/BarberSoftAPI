@@ -25,17 +25,17 @@ namespace BarberSoft.Controllers
 
         [HttpPost]
         [Authorize(Roles = "Admin,SysAdmin")]
-        public async Task<IActionResult> Create([FromBody] CreateServiceRequest req)
+        public async Task<IActionResult> Create([FromBody] ServiceRequest request)
         {
-            var created = await _serviceService.CreateAsync(req);
+            var created = await _serviceService.CreateAsync(request);
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
 
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin,SysAdmin")]
-        public async Task<IActionResult> Update(int id, [FromBody] UpdateServiceRequest req)
+        public async Task<IActionResult> Update(int id, [FromBody] ServiceRequest request)
         {
-            var updated = await _serviceService.UpdateAsync(id, req);
+            var updated = await _serviceService.UpdateAsync(id, request);
             return Ok(updated);
         }
 

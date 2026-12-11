@@ -30,14 +30,14 @@ namespace BarberSoft.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CreateClientRequest request)
+        public async Task<IActionResult> Create([FromBody] ClientRequest request)
         {
             var created = await _clientService.CreateClientAsync(request);
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] UpdateClientRequest request)
+        public async Task<IActionResult> Update(int id, [FromBody] ClientRequest request)
         {
             var updated = await _clientService.UpdateClientAsync(id, request);
             return Ok(updated);
